@@ -15,6 +15,7 @@ Jira Assistant is a personal, local-first pnpm workspace monorepo for working wi
 ## Development & Checks
 
 Use `pnpm`:
+
 - `pnpm dev` — run API and web dev servers concurrently (`dev:api`, `dev:web` individually)
 - `pnpm build` — build API and web packages
 - `pnpm test` — run API and web test suites
