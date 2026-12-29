@@ -234,7 +234,9 @@ export function rangeForLayout(
   showFutureDays: boolean,
 ): { from: string; to: string } {
   if (layout === 'week') return defaultWeekRange(weekStart, weekWindowWeeks);
-  return rangeForStartup(startupRange, weekStart, weekWindowWeeks, showFutureDays);
+  const monthStartup: StartupRange =
+    startupRange === 'current-week' ? 'month-to-date' : startupRange;
+  return rangeForStartup(monthStartup, weekStart, weekWindowWeeks, showFutureDays);
 }
 
 export function weekFocusForLayout(

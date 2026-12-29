@@ -939,7 +939,7 @@ a:hover {
 
 .week-view-wrap.is-placing .week-carousel,
 .month-view-wrap.is-placing .week-carousel {
-  visibility: hidden;
+  visibility: visible;
 }
 
 .week-view-wrap:not(.is-placing) .week-carousel,

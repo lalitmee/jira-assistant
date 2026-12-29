@@ -201,10 +201,35 @@ export function App() {
     return (
       <div className="app-shell">
         <Header me={null} onLogout={() => undefined} />
-        <div className="loading">
-          <div className="spinner" />
-          Loading…
-        </div>
+        <main className="main" aria-busy="true" aria-label="Loading workspace">
+          <div className="main-toolbar">
+            <div className="legend">
+              <span className="legend-item legend-total">
+                Total: <span className="day-chip-shimmer-bar" style={{ width: 56 }} aria-hidden="true" />
+              </span>
+              <span className="worklog-fetch-status" role="status">
+                <span className="spinner" aria-hidden="true" />
+                Checking Jira session…
+              </span>
+            </div>
+          </div>
+          <div className="month-view-wrap">
+            <div className="month-view" aria-hidden="true">
+              {Array.from({ length: layout === 'week' ? weekWindowWeeks : 5 }).map((_, rowIdx) => (
+                <div className="card-row" key={rowIdx}>
+                  {Array.from({ length: 7 }).map((__, colIdx) => (
+                    <div className="card-cell" key={colIdx}>
+                      <div className="day-chip day-chip-cell is-shimmer">
+                        <span className="day-chip-shimmer-bar" style={{ width: '42%' }} />
+                        <span className="day-chip-shimmer-bar" style={{ width: '56%' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
