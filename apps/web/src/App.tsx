@@ -200,34 +200,93 @@ export function App() {
   if (!authChecked) {
     return (
       <div className="app-shell">
-        <Header me={null} onLogout={() => undefined} />
+        <Header
+          me={null}
+          onLogout={() => undefined}
+          controls={
+            layout === 'week' ? (
+              <RangeBar
+                navMode="week"
+                from={from}
+                to={to}
+                loading
+                onApply={() => undefined}
+                onGoToday={() => undefined}
+                weekFocus={weekFocusAnchor}
+                weekStart={weekStart}
+                weekWindowWeeks={weekWindowWeeks}
+                onPrevWeek={() => undefined}
+                onNextWeek={() => undefined}
+              />
+            ) : (
+              <RangeBar
+                navMode="month"
+                from={from}
+                to={to}
+                loading
+                navLoading
+                onApply={() => undefined}
+                onGoToday={() => undefined}
+                onPrevMonth={() => undefined}
+                onNextMonth={() => undefined}
+              />
+            )
+          }
+        />
         <main className="main" aria-busy="true" aria-label="Loading workspace">
           <div className="main-toolbar">
-            <div className="legend">
-              <span className="legend-item legend-total">
-                Total: <span className="day-chip-shimmer-bar" style={{ width: 56 }} aria-hidden="true" />
-              </span>
-              <span className="worklog-fetch-status" role="status">
-                <span className="spinner" aria-hidden="true" />
-                Checking Jira session…
-              </span>
+            <div className="toolbar-legend">
+              <Legend
+                showLegend={showLegend}
+                loading
+                showFetchStatus
+                totalSeconds={null}
+                auditMinHours={audit.minHours}
+                auditMaxHours={audit.maxHours}
+                durationFormat={durationFormat}
+              />
             </div>
+            <LayoutSwitcher layout={layout} onChange={() => undefined} />
           </div>
-          <div className="month-view-wrap">
-            <div className="month-view" aria-hidden="true">
-              {Array.from({ length: layout === 'week' ? weekWindowWeeks : 5 }).map((_, rowIdx) => (
-                <div className="card-row" key={rowIdx}>
-                  {Array.from({ length: 7 }).map((__, colIdx) => (
-                    <div className="card-cell" key={colIdx}>
-                      <div className="day-chip day-chip-cell is-shimmer">
-                        <span className="day-chip-shimmer-bar" style={{ width: '42%' }} />
-                        <span className="day-chip-shimmer-bar" style={{ width: '56%' }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
+
+          <div className="calendar-layout-shell" aria-busy="true">
+            {layout === 'month' ? (
+              <MonthView
+                monthIso={from}
+                days={{}}
+                selected={null}
+                blockingLoad
+                isFetching
+                weekStart={weekStart}
+                showFutureDays={showFutureDays}
+                monthSwipeEnabled={false}
+                audit={audit}
+                durationFormat={durationFormat}
+                canGoNext={canGoNextMonth(from)}
+                onSelect={() => undefined}
+                onFocusMonth={() => undefined}
+                onResetToToday={() => undefined}
+              />
+            ) : (
+              <WeekView
+                focusSunday={weekFocusAnchor}
+                rangeFrom={from}
+                rangeTo={to}
+                days={{}}
+                selected={null}
+                blockingLoad
+                isFetching
+                weekStart={weekStart}
+                visibleWeeks={weekWindowWeeks}
+                showFutureDays={showFutureDays}
+                weekSwipeEnabled={false}
+                audit={audit}
+                durationFormat={durationFormat}
+                onSelect={() => undefined}
+                onFocusWeek={() => undefined}
+                onResetToToday={() => undefined}
+              />
+            )}
           </div>
         </main>
       </div>
