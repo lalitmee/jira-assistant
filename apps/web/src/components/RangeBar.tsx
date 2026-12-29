@@ -17,7 +17,13 @@ import {
   toIsoDate,
 } from '../api';
 import { currentWeekRange, lastWeekRange } from '../lib/calendarDates';
-import { canGoNextWeek, canGoNextWeekWindow, isCurrentWeek, isCurrentWeekWindow } from './DayChip';
+import {
+  canGoNextWeek,
+  canGoNextWeekWindow,
+  isCurrentWeek,
+  isCurrentWeekWindow,
+  visibleWeekBounds,
+} from './DayChip';
 import type { WeekStart, WeekWindowWeeks } from '../settings';
 import { RangeTrigger } from './RangeTrigger';
 import { Button } from './ui/Button';
@@ -99,7 +105,21 @@ export function RangeBar(props: Props) {
   const today = useMemo(() => parseISO(toIsoDate(new Date())), []);
   const disableFutureDays = useMemo(() => ({ after: today }), [today]);
 
-  const rangeParts = useMemo(() => rangeLabelParts(from, to), [from, to]);
+  const displayRange = useMemo(() => {
+    if (navMode === 'week' && props.weekFocus && props.weekStart) {
+      return visibleWeekBounds(
+        props.weekFocus,
+        props.weekStart,
+        props.weekWindowWeeks ?? 1,
+      );
+    }
+    return { from, to };
+  }, [navMode, props.weekFocus, props.weekStart, props.weekWindowWeeks, from, to]);
+
+  const rangeParts = useMemo(
+    () => rangeLabelParts(displayRange.from, displayRange.to),
+    [displayRange.from, displayRange.to],
+  );
 
   const label = useMemo(() => {
     const { year, range } = rangeParts;
