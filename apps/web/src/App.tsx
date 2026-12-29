@@ -312,12 +312,13 @@ export function App() {
     );
   }
 
-  const blockingLoad = loading && !data;
+  const blockingLoad = !data && !worklogError;
+  const isCalendarFetching = calendarLoading || blockingLoad;
 
   const legend = (
     <Legend
       showLegend={showLegend}
-      loading={calendarLoading}
+      loading={isCalendarFetching}
       showFetchStatus={!blockingLoad}
       totalSeconds={data ? displayTotalSeconds : null}
       auditMinHours={audit.minHours}
@@ -394,7 +395,7 @@ export function App() {
               days={data?.days ?? {}}
               selected={selected}
               blockingLoad={blockingLoad}
-              isFetching={calendarLoading}
+              isFetching={isCalendarFetching}
               weekStart={weekStart}
               showFutureDays={showFutureDays}
               monthSwipeEnabled={monthSwipeEnabled}
@@ -417,7 +418,7 @@ export function App() {
               days={data?.days ?? {}}
               selected={selected}
               blockingLoad={blockingLoad}
-              isFetching={calendarLoading}
+              isFetching={isCalendarFetching}
               weekStart={weekStart}
               visibleWeeks={weekWindowWeeks}
               showFutureDays={showFutureDays}
