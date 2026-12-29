@@ -9,6 +9,7 @@ import { Divider } from './ui/Divider';
 type Props = {
   showLegend: boolean;
   loading: boolean;
+  showFetchStatus: boolean;
   totalSeconds: number | null;
   auditMinHours: number;
   auditMaxHours: number;
@@ -18,6 +19,7 @@ type Props = {
 export function Legend({
   showLegend,
   loading,
+  showFetchStatus,
   totalSeconds,
   auditMinHours,
   auditMaxHours,
@@ -59,6 +61,14 @@ export function Legend({
           <strong className={loading ? 'legend-total-stale' : undefined}>
             {formatDuration(totalSeconds, durationFormat)}
           </strong>
+        ) : null}
+      </span>
+      <span className="worklog-fetch-status" role="status">
+        {loading && showFetchStatus ? (
+          <>
+            <span className="spinner" aria-hidden="true" />
+            Fetching worklogs…
+          </>
         ) : null}
       </span>
     </div>

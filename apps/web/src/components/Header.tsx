@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Me } from '../api';
+import { isAppsScript, type Me } from '../api';
 import { Button } from './ui/Button';
 import { ArrowLeft } from './ui/icons';
 import { ThemeToggle } from './ThemeToggle';
@@ -24,7 +24,7 @@ export function Header({ me, onLogout, controls, onOpenSettings, onBack }: Props
         ) : (
           <>
             <img className="brand-logo" src="/jira-assistant.png" alt="" width={32} height={32} />
-            <h1>Worklog Auditor</h1>
+            <h1>{isAppsScript() ? 'Jira Assistant' : 'Worklog Auditor'}</h1>
           </>
         )}
       </div>

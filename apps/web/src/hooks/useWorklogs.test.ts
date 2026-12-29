@@ -49,7 +49,7 @@ function renderWorklogsHook(overrides: Partial<Parameters<typeof useWorklogs>[0]
     ...overrides,
   };
 
-  const hook = renderHook(() => useWorklogs(props));
+  const hook = renderHook((currentProps) => useWorklogs(currentProps), { initialProps: props });
 
   return { ...hook, setFrom, setTo, setWeekFocusAnchor, clearAuth, props };
 }
@@ -111,6 +111,31 @@ describe('useWorklogs', () => {
     expect(setTo).toHaveBeenCalledWith('2026-08-10');
     expect(mockedFetchWorklogs).not.toHaveBeenCalled();
     expect(result.current.data?.days['2026-08-05']?.totalSeconds).toBe(3600);
+  });
+
+  it('shows a pending adjacent month only when visible and clears loading after failure', async () => {
+    const previousFrom = '2026-07-01';
+    const previousTo = '2026-07-31';
+    let failPrevious!: (error: Error) => void;
+    const previousRequest = new Promise<WorklogsResponse>((_, reject) => {
+      failPrevious = reject;
+    });
+    mockedFetchWorklogs.mockImplementation(async (from, to) => {
+      if (from === previousFrom) return previousRequest;
+      return makeWorklogs(from, to, {});
+    });
+
+    const { result, props, rerender } = renderWorklogsHook();
+    await waitFor(() => expect(result.current.visibleRangeLoaded).toBe(true));
+    expect(mockedFetchWorklogs).toHaveBeenCalledWith(previousFrom, previousTo);
+    expect(result.current.visibleFetching).toBe(false);
+
+    rerender({ ...props, from: previousFrom, to: previousTo });
+    await waitFor(() => expect(result.current.visibleFetching).toBe(true));
+
+    await act(async () => failPrevious(new Error('Jira did not respond')));
+    expect(result.current.visibleFetching).toBe(false);
+    expect(result.current.error).toBe('Jira did not respond');
   });
 
   it('calls clearAuth when load receives a 401', async () => {

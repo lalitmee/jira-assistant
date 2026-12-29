@@ -856,8 +856,37 @@ a:hover {
 
 .week-view-wrap.is-loading .week-carousel,
 .month-view-wrap.is-loading .week-carousel {
-  opacity: 0.45;
   pointer-events: none;
+}
+
+@keyframes day-chip-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.day-chip.is-shimmer {
+  border-color: var(--border);
+  background: var(--surface);
+  cursor: wait;
+}
+
+.day-chip-shimmer-bar {
+  display: inline-block;
+  width: 56%;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-hover, rgba(148, 163, 184, 0.14)) 25%,
+    var(--border, rgba(148, 163, 184, 0.28)) 50%,
+    var(--surface-hover, rgba(148, 163, 184, 0.14)) 75%
+  );
+  background-size: 200% 100%;
+  animation: day-chip-shimmer 1.2s ease-in-out infinite;
 }
 
 .month-view-wrap.is-loading .month-view {
@@ -1725,6 +1754,31 @@ a:hover {
   border-radius: 50%;
   margin: 0 auto 12px;
   animation: spin 0.8s linear infinite;
+}
+
+.worklog-fetch-status:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.worklog-fetch-status:empty {
+  position: absolute;
+}
+
+.worklog-fetch-status .spinner {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worklog-fetch-status .spinner {
+    animation: none;
+  }
 }
 
 .strip-loading .spinner {

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { runViewTransition } from './lib/viewTransition';
 import { Header } from './components/Header';
 import { Legend } from './components/Legend';
@@ -15,6 +15,8 @@ import { useCalendarNavigation } from './hooks/useCalendarNavigation';
 import { useWorklogs } from './hooks/useWorklogs';
 import {
   canGoNextMonth,
+  getJiraAuthorizationUrl,
+  isAppsScript,
   monthRange,
 } from './api';
 import {
@@ -25,6 +27,26 @@ import {
   weekWindowStartForFocus,
   type CalendarLayout,
 } from './components/DayChip';
+
+function ConnectToJira() {
+  const hosted = isAppsScript();
+  const [href, setHref] = useState(hosted ? '' : '/auth/jira');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!hosted) return;
+    let active = true;
+    getJiraAuthorizationUrl().then(
+      (url) => { if (active) setHref(url); },
+      (failure: Error) => { if (active) setError(failure.message); },
+    );
+    return () => { active = false; };
+  }, [hosted]);
+
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (!href) return <Button disabled>Preparing Jira connection…</Button>;
+  return <Button as="a" href={href} target={hosted ? '_top' : undefined}>Connect to Jira</Button>;
+}
 
 type AppView = 'calendar' | 'settings';
 
@@ -74,6 +96,8 @@ export function App() {
   const {
     data,
     loading,
+    visibleFetching: calendarLoading,
+    visibleRangeLoaded,
     error: worklogError,
     loadedSegments,
     setLoadedSegments,
@@ -197,39 +221,20 @@ export function App() {
               in a calendar view.
             </p>
             {error ? <p className="error">{error}</p> : null}
-            <Button as="a" href="/auth/jira" variant="primary">
-              Connect to Jira
-            </Button>
+            <ConnectToJira />
           </div>
         </div>
       </div>
     );
   }
 
-  // Segment caching and load/spinner indicators configuration
-  const weekBlockingLoad = loading && !data;
-  const weekVisibleBounds = visibleWeekBounds(weekFocusAnchor, weekStart, weekWindowWeeks);
-  const weekVisibleLoading =
-    layout === 'week' &&
-    !weekBlockingLoad &&
-    data != null &&
-    !isRangeCoveredBySegments(loadedSegments, weekVisibleBounds.from, weekVisibleBounds.to);
-  const weekFetching = weekBlockingLoad || weekVisibleLoading;
-
-  const monthBlockingLoad = loading && !data;
-  const monthVisibleLoading =
-    layout === 'month' &&
-    !monthBlockingLoad &&
-    data != null &&
-    !isRangeCoveredBySegments(loadedSegments, from, to);
-  const monthFetching = monthBlockingLoad || monthVisibleLoading;
-
-  const calendarLoading = layout === 'week' ? weekFetching : monthFetching;
+  const blockingLoad = loading && !data;
 
   const legend = (
     <Legend
       showLegend={showLegend}
       loading={calendarLoading}
+      showFetchStatus={!blockingLoad}
       totalSeconds={data ? displayTotalSeconds : null}
       auditMinHours={audit.minHours}
       auditMaxHours={audit.maxHours}
@@ -260,7 +265,7 @@ export function App() {
               navMode="week"
               from={from}
               to={to}
-              loading={weekFetching}
+              loading={calendarLoading}
               onApply={applyWeekRange}
               onGoToday={handleGoToday}
               todayAnimating={todayAnimating}
@@ -275,8 +280,8 @@ export function App() {
               navMode="month"
               from={from}
               to={to}
-              loading={monthFetching}
-              navLoading={monthBlockingLoad}
+              loading={calendarLoading}
+              navLoading={blockingLoad}
               onApply={applyMonthRange}
               onGoToday={handleGoToday}
               todayAnimating={todayAnimating}
@@ -297,14 +302,15 @@ export function App() {
           <LayoutSwitcher layout={layout} onChange={changeLayout} />
         </div>
 
-        <div className="calendar-layout-shell">
+        <div className="calendar-layout-shell" aria-busy={calendarLoading || undefined}>
           {layout === 'month' ? (
             <MonthView
               ref={monthViewRef}
               monthIso={from}
               days={data?.days ?? {}}
               selected={selected}
-              blockingLoad={monthBlockingLoad}
+              blockingLoad={blockingLoad}
+              isFetching={calendarLoading}
               weekStart={weekStart}
               showFutureDays={showFutureDays}
               monthSwipeEnabled={monthSwipeEnabled}
@@ -326,7 +332,8 @@ export function App() {
               rangeTo={to}
               days={data?.days ?? {}}
               selected={selected}
-              blockingLoad={weekBlockingLoad}
+              blockingLoad={blockingLoad}
+              isFetching={calendarLoading}
               weekStart={weekStart}
               visibleWeeks={weekWindowWeeks}
               showFutureDays={showFutureDays}
@@ -340,7 +347,7 @@ export function App() {
           )}
         </div>
 
-        {!calendarLoading && data && displayTotalSeconds === 0 ? (
+        {!calendarLoading && visibleRangeLoaded && data && displayTotalSeconds === 0 ? (
           <p className="empty">No worklogs in this range.</p>
         ) : null}
       </main>

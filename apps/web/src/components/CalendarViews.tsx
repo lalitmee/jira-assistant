@@ -97,13 +97,6 @@ function CalendarCarouselShell({
       onKeyDown={onKeyDown}
       aria-label={ariaLabel}
     >
-      {loading ? (
-        <div className="strip-loading" role="status" aria-live="polite">
-          <div className="spinner" />
-          <span>Fetching worklogs from Jira…</span>
-        </div>
-      ) : null}
-
       <div className="week-carousel-column">
         <WeekdayHeaderRow weekStart={weekStart} />
         <div
@@ -143,6 +136,7 @@ type WeekProps = CalendarDisplayProps & {
   selected: string | null;
   /** Blocks carousel interaction for the initial load only — not background prefetch. */
   blockingLoad?: boolean;
+  isFetching?: boolean;
   weekStart: WeekStart;
   visibleWeeks?: WeekWindowWeeks;
   showFutureDays: boolean;
@@ -166,6 +160,7 @@ function WeekRow({
   showFutureDays,
   audit,
   durationFormat,
+  isFetching,
   onSelect,
 }: {
   sun: string;
@@ -177,6 +172,7 @@ function WeekRow({
   showFutureDays: boolean;
   audit: AuditConfig;
   durationFormat: DurationFormat;
+  isFetching?: boolean;
   onSelect: (iso: string) => void;
 }) {
   const { dates } = weekContaining(sun, weekStart);
@@ -195,6 +191,7 @@ function WeekRow({
               showFutureDays={showFutureDays}
               audit={audit}
               durationFormat={durationFormat}
+              loading={Boolean(isFetching && !days[iso])}
               onSelect={onSelect}
             />
           </div>
@@ -215,6 +212,7 @@ function WeekPage({
   showFutureDays,
   audit,
   durationFormat,
+  isFetching,
   onSelect,
 }: {
   windowStart: string;
@@ -227,6 +225,7 @@ function WeekPage({
   showFutureDays: boolean;
   audit: AuditConfig;
   durationFormat: DurationFormat;
+  isFetching?: boolean;
   onSelect: (iso: string) => void;
 }) {
   const weekAnchors = weeksOnWindow(windowStart, weekStart, visibleWeeks);
@@ -243,6 +242,7 @@ function WeekPage({
         showFutureDays={showFutureDays}
         audit={audit}
         durationFormat={durationFormat}
+        isFetching={isFetching}
         onSelect={onSelect}
       />
     );
@@ -262,6 +262,7 @@ function WeekPage({
           showFutureDays={showFutureDays}
           audit={audit}
           durationFormat={durationFormat}
+          isFetching={isFetching}
           onSelect={onSelect}
         />
       ))}
@@ -277,6 +278,7 @@ export const WeekView = forwardRef<WeekViewHandle, WeekProps>(function WeekView(
     days,
     selected,
     blockingLoad,
+    isFetching,
     weekStart,
     visibleWeeks = 1,
     showFutureDays,
@@ -396,6 +398,7 @@ export const WeekView = forwardRef<WeekViewHandle, WeekProps>(function WeekView(
             showFutureDays={showFutureDays}
             audit={audit}
             durationFormat={durationFormat}
+            isFetching={isFetching}
             onSelect={onSelect}
           />
         </div>
@@ -414,6 +417,7 @@ function MonthGrid({
   showFutureDays,
   audit,
   durationFormat,
+  isFetching,
   onSelect,
 }: {
   monthIso: string;
@@ -425,6 +429,7 @@ function MonthGrid({
   showFutureDays: boolean;
   audit: AuditConfig;
   durationFormat: DurationFormat;
+  isFetching?: boolean;
   onSelect: (iso: string) => void;
 }) {
   const anchor = parseLocal(monthIso);
@@ -470,6 +475,7 @@ function MonthGrid({
                   showFutureDays={showFutureDays}
                   audit={audit}
                   durationFormat={durationFormat}
+                  loading={Boolean(isFetching && !days[cell.iso])}
                   onSelect={onSelect}
                 />
               </div>
@@ -516,6 +522,7 @@ const MonthGridMemo = memo(MonthGrid, (prev, next) => {
     prev.audit.maxHours === next.audit.maxHours &&
     prev.audit.auditWeekends === next.audit.auditWeekends &&
     prev.durationFormat === next.durationFormat &&
+    prev.isFetching === next.isFetching &&
     prev.onSelect === next.onSelect &&
     monthGridSignature(prev.monthIso, prev.weekStart, prev.days) ===
       monthGridSignature(next.monthIso, next.weekStart, next.days)
@@ -550,6 +557,7 @@ export const MonthView = forwardRef<MonthViewHandle, MonthProps>(function MonthV
     days,
     selected,
     blockingLoad,
+    isFetching,
     weekStart,
     showFutureDays,
     monthSwipeEnabled,
@@ -690,6 +698,7 @@ export const MonthView = forwardRef<MonthViewHandle, MonthProps>(function MonthV
               showFutureDays={showFutureDays}
               audit={audit}
               durationFormat={durationFormat}
+              isFetching={isFetching}
               onSelect={onSelect}
             />
           </div>

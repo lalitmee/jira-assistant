@@ -67,6 +67,8 @@ type DayChipProps = {
   showFutureDays?: boolean;
   audit?: AuditConfig;
   durationFormat?: DurationFormat;
+  /** When true and not future/outsideMonth, render a shimmer placeholder instead of hours/status. */
+  loading?: boolean;
   onSelect: (iso: string) => void;
 };
 
@@ -81,6 +83,7 @@ export function DayChip({
   showFutureDays = true,
   audit = { minHours: 6, maxHours: 8, auditWeekends: false },
   durationFormat = 'hm',
+  loading = false,
   onSelect,
 }: DayChipProps) {
   const d = parseLocal(iso);
@@ -90,12 +93,15 @@ export function DayChip({
   const isFuture = iso > today;
 
   if (!showFutureDays && isFuture) return null;
+  const isShimmer = loading && !isFuture && !outsideMonth && !outOfRange;
   const seconds = bucket?.totalSeconds ?? 0;
   const status =
-    isFuture || outOfRange || outsideMonth ? 'skip' : hoursStatus(seconds, isWeekend, audit);
+    isShimmer || isFuture || outOfRange || outsideMonth
+      ? 'skip'
+      : hoursStatus(seconds, isWeekend, audit);
   const hasWorklogs = seconds > 0;
   const weekendDisabled = isWeekend && !hasWorklogs;
-  const disabled = outOfRange || weekendDisabled || isFuture || outsideMonth;
+  const disabled = isShimmer || outOfRange || weekendDisabled || isFuture || outsideMonth;
 
   const weekdayLabel = d.toLocaleDateString(undefined, { weekday: 'short' });
   const dayNum = d.getDate();
@@ -110,6 +116,7 @@ export function DayChip({
     isFuture ? 'future' : '',
     outOfRange ? 'out-of-range' : '',
     outsideMonth ? 'outside-month' : '',
+    isShimmer ? 'is-shimmer' : '',
     status === 'ok' ? 'hours-ok' : '',
     status === 'under' ? 'hours-bad' : '',
     status === 'over' ? 'hours-over' : '',
@@ -125,6 +132,7 @@ export function DayChip({
       className={classes}
       disabled={disabled}
       aria-disabled={disabled}
+      aria-busy={isShimmer || undefined}
       aria-current={isToday ? 'date' : undefined}
       onClick={() => {
         if (disabled) return;
@@ -139,7 +147,13 @@ export function DayChip({
         {dayNum} {monthLabel}
       </span>
       <span className="day-chip-hours">
-        {seconds > 0 ? formatDuration(seconds, durationFormat) : '—'}
+        {isShimmer ? (
+          <span className="day-chip-shimmer-bar" aria-hidden="true" />
+        ) : seconds > 0 ? (
+          formatDuration(seconds, durationFormat)
+        ) : (
+          '—'
+        )}
       </span>
     </button>
   );

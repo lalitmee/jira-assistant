@@ -46,6 +46,31 @@ export type WorklogsResponse = {
   days: Record<string, DayBucket>;
 };
 
+type ScriptRunner = {
+  withSuccessHandler(handler: (result: unknown) => void): ScriptRunner;
+  withFailureHandler(handler: (error: Error) => void): ScriptRunner;
+} & Record<'jiraProfile' | 'jiraLogout' | 'jiraAuthorize' | 'jiraWorklogs', (...args: string[]) => void>;
+
+function scriptRunner() {
+  return (window as Window & { google?: { script?: { run?: ScriptRunner } } }).google?.script?.run;
+}
+
+export function isAppsScript() {
+  return Boolean(scriptRunner());
+}
+
+function scriptCall<T>(method: 'jiraProfile' | 'jiraLogout' | 'jiraAuthorize' | 'jiraWorklogs', ...args: string[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const runner = scriptRunner();
+    if (!runner) return reject(new Error('Apps Script is unavailable.'));
+    runner.withSuccessHandler((result) => resolve(result as T)).withFailureHandler(reject)[method](...args);
+  });
+}
+
+export function getJiraAuthorizationUrl() {
+  return scriptCall<string>('jiraAuthorize');
+}
+
 async function parseJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -56,12 +81,17 @@ async function parseJson<T>(res: Response): Promise<T> {
 }
 
 export async function fetchMe(): Promise<Me | null> {
+  if (isAppsScript()) return scriptCall<Me | null>('jiraProfile');
   const res = await fetch('/api/me', { credentials: 'include' });
   if (res.status === 401) return null;
   return parseJson<Me>(res);
 }
 
 export async function logout(): Promise<void> {
+  if (isAppsScript()) {
+    await scriptCall('jiraLogout');
+    return;
+  }
   await fetch('/api/logout', { method: 'POST', credentials: 'include' });
 }
 
@@ -264,6 +294,13 @@ export function mergeWorklogsResponses(responses: WorklogsResponse[]): WorklogsR
 
 async function fetchWorklogsSingle(from: string, to: string): Promise<WorklogsResponse> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (isAppsScript()) {
+    const result = await scriptCall<WorklogsResponse | { status: number; error: string }>(
+      'jiraWorklogs', from, to, tz,
+    );
+    if ('error' in result) throw Object.assign(new Error(result.error), { status: result.status });
+    return result;
+  }
   const params = new URLSearchParams({ from, to, tz });
   const res = await fetch(`/api/worklogs?${params}`, {
     credentials: 'include',
