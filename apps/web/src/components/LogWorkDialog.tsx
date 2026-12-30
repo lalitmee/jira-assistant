@@ -35,6 +35,7 @@ const DURATION_PRESETS = ['30m', '1h', '2h', '4h', '6h'] as const;
 export function LogWorkDialog({ target, project = '', onClose, onSaved }: Props) {
   const open = target !== null;
   const dialogRef = useRef<HTMLDivElement>(null);
+  const durationRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<IssueSummary[]>([]);
@@ -76,11 +77,21 @@ export function LogWorkDialog({ target, project = '', onClose, onSaved }: Props)
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  // Focus duration input when transitioning from issue picker to details step.
+  useEffect(() => {
+    if (!open || !issue) return;
+    const timer = setTimeout(() => {
+      durationRef.current?.focus();
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [open, issue]);
+
   // Debounced issue search, skipped when the issue is already chosen.
   useEffect(() => {
     if (!open || issue) return;
     let active = true;
     setSearching(true);
+    setError(null);
     const timer = setTimeout(() => {
       searchIssues(query, 'assigned', project).then(
         (found) => {
@@ -96,7 +107,7 @@ export function LogWorkDialog({ target, project = '', onClose, onSaved }: Props)
           }
         },
       );
-    }, 220);
+    }, 350);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -179,147 +190,186 @@ export function LogWorkDialog({ target, project = '', onClose, onSaved }: Props)
               </button>
             </div>
 
-            <div className={styles.body}>
-              {issue ? (
-                <div className={styles.field}>
-                  <span className={styles.label}>Issue</span>
-                  <div className={styles.selectedIssue}>
-                    <div className={styles.selectedIssueText}>
-                      <span className={styles.issueKeyBadge}>{issue.key}</span>
-                      <span className={styles.selectedSummary}>{issue.summary}</span>
+            <div className={`${styles.body} ${!issue ? styles.bodyPicker : ''}`}>
+              <AnimatePresence mode="wait" initial={false}>
+                {!issue ? (
+                  <motion.div
+                    key="picker"
+                    className={styles.pickerStep}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    transition={{ duration: 0.14 }}
+                  >
+                    <label className={styles.label} htmlFor="log-work-issue">
+                      Select an issue
+                    </label>
+                    <div className={styles.searchWrap}>
+                      <SearchIcon width={16} height={16} className={styles.searchIcon} />
+                      <input
+                        id="log-work-issue"
+                        className={`${styles.input} ${styles.searchInput}`}
+                        value={query}
+                        placeholder="Search your open issues, or type a key…"
+                        autoComplete="off"
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                      {searching && <span className={styles.searchStatus}>Searching…</span>}
                     </div>
-                    {isEdit ? null : (
-                      <Button variant="ghost" size="sm" onClick={() => setIssue(null)}>
-                        Change
-                      </Button>
+                    {searching && results.length === 0 ? (
+                      <div className={styles.issueListShimmer} aria-busy="true">
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                          <div key={i} className={styles.shimmerItem}>
+                            <span className="shimmer-bar" style={{ width: 68, height: 14 }} />
+                            <span className="shimmer-bar" style={{ width: '70%', height: 14 }} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : results.length > 0 ? (
+                      <ul className={styles.issueList}>
+                        {results.map((result) => (
+                          <li key={result.key}>
+                            <button
+                              type="button"
+                              className={styles.issueOption}
+                              onClick={() => {
+                                setIssue({ key: result.key, summary: result.summary });
+                                setError(null);
+                              }}
+                            >
+                              <span className={styles.issueKey}>{result.key}</span>
+                              <span className={styles.issueSummary}>{result.summary}</span>
+                              {result.status && (
+                                <span className={styles.issueStatus}>{result.status}</span>
+                              )}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className={styles.emptyPicker}>
+                        <span className={styles.hint}>
+                          {query.trim()
+                            ? 'No matching open issues.'
+                            : 'Showing your most recently updated issues.'}
+                        </span>
+                      </div>
                     )}
-                  </div>
-                </div>
-              ) : (
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="log-work-issue">
-                    Issue
-                  </label>
-                  <div className={styles.searchWrap}>
-                    <SearchIcon width={16} height={16} className={styles.searchIcon} />
-                    <input
-                      id="log-work-issue"
-                      className={`${styles.input} ${styles.searchInput}`}
-                      value={query}
-                      placeholder="Search your open issues, or type a key…"
-                      autoComplete="off"
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </div>
-                  {searching && results.length === 0 ? (
-                    <div className={styles.issueListShimmer} aria-busy="true">
-                      {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className={styles.shimmerItem}>
-                          <span className="shimmer-bar" style={{ width: 68, height: 14 }} />
-                          <span className="shimmer-bar" style={{ width: '70%', height: 14 }} />
+                    {error ? (
+                      <p className={styles.error} role="alert">
+                        {error}
+                      </p>
+                    ) : null}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="details"
+                    className={styles.detailsStep}
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.14 }}
+                  >
+                    <div className={styles.field}>
+                      <span className={styles.label}>Issue</span>
+                      <div className={styles.selectedIssue}>
+                        <div className={styles.selectedIssueText}>
+                          <span className={styles.issueKeyBadge}>{issue.key}</span>
+                          <span className={styles.selectedSummary}>{issue.summary}</span>
                         </div>
-                      ))}
+                        {isEdit ? null : (
+                          <Button variant="ghost" size="sm" onClick={() => setIssue(null)}>
+                            Change
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  ) : results.length > 0 ? (
-                    <ul className={styles.issueList}>
-                      {results.map((result) => (
-                        <li key={result.key}>
-                          <button
-                            type="button"
-                            className={styles.issueOption}
-                            onClick={() => {
-                              setIssue({ key: result.key, summary: result.summary });
-                              setError(null);
-                            }}
-                          >
-                            <span className={styles.issueKey}>{result.key}</span>
-                            <span className={styles.issueSummary}>{result.summary}</span>
-                            {result.status && (
-                              <span className={styles.issueStatus}>{result.status}</span>
-                            )}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span className={styles.hint}>
-                      {query.trim()
-                        ? 'No matching open issues.'
-                        : 'Showing your most recently updated issues.'}
-                    </span>
-                  )}
-                </div>
-              )}
 
-              <div className={styles.row}>
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="log-work-duration">
-                    Duration
-                  </label>
-                  <input
-                    id="log-work-duration"
-                    className={styles.input}
-                    value={duration}
-                    placeholder="1h 30m"
-                    autoComplete="off"
-                    onChange={(e) => setDuration(e.target.value)}
-                  />
-                  <div className={styles.presets}>
-                    {DURATION_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        className={`${styles.presetChip} ${duration === preset ? styles.presetChipActive : ''}`}
-                        onClick={() => setDuration(preset)}
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
-                  <span className={styles.hint}>Accepts 7h 30m, 7.5h, 450m, or 7:30</span>
-                </div>
+                    <div className={styles.row}>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="log-work-duration">
+                          Duration
+                        </label>
+                        <input
+                          ref={durationRef}
+                          id="log-work-duration"
+                          className={styles.input}
+                          value={duration}
+                          placeholder="1h 30m"
+                          autoComplete="off"
+                          onChange={(e) => setDuration(e.target.value)}
+                        />
+                        <div className={styles.presets}>
+                          {DURATION_PRESETS.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              className={`${styles.presetChip} ${duration === preset ? styles.presetChipActive : ''}`}
+                              onClick={() => setDuration(preset)}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                        <span className={styles.hint}>Accepts 7h 30m, 7.5h, 450m, or 7:30</span>
+                      </div>
 
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="log-work-start">
-                    Started
-                  </label>
-                  <input
-                    id="log-work-start"
-                    className={styles.input}
-                    type="time"
-                    value={clock}
-                    onChange={(e) => setClock(e.target.value)}
-                  />
-                </div>
-              </div>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="log-work-start">
+                          Started
+                        </label>
+                        <input
+                          id="log-work-start"
+                          className={styles.input}
+                          type="time"
+                          value={clock}
+                          onChange={(e) => setClock(e.target.value)}
+                        />
+                      </div>
+                    </div>
 
-              <div className={styles.field}>
-                <label className={styles.label} htmlFor="log-work-comment">
-                  Comment
-                </label>
-                <textarea
-                  id="log-work-comment"
-                  className={styles.textarea}
-                  value={comment}
-                  placeholder="What did you work on?"
-                  onChange={(e) => setComment(e.target.value)}
-                />
-              </div>
+                    <div className={styles.field}>
+                      <label className={styles.label} htmlFor="log-work-comment">
+                        Comment
+                      </label>
+                      <textarea
+                        id="log-work-comment"
+                        className={styles.textarea}
+                        value={comment}
+                        placeholder="What did you work on?"
+                        onChange={(e) => setComment(e.target.value)}
+                      />
+                    </div>
 
-              {error ? (
-                <p className={styles.error} role="alert">
-                  {error}
-                </p>
-              ) : null}
+                    {error ? (
+                      <p className={styles.error} role="alert">
+                        {error}
+                      </p>
+                    ) : null}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             <div className={styles.footer}>
-              <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="sm" onClick={() => void submit()} disabled={saving}>
-                {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Log work'}
-              </Button>
+              {!issue ? (
+                <span className={styles.footerHint}>Select an issue to log time</span>
+              ) : null}
+              <div className={styles.footerActions}>
+                <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
+                  Cancel
+                </Button>
+                {issue ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void submit()}
+                    disabled={saving}
+                  >
+                    {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Log work'}
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </motion.div>
         </motion.div>

@@ -352,6 +352,9 @@ export function mergeWorklogsResponses(responses: WorklogsResponse[]): WorklogsR
 export type JiraProject = {
   key: string;
   name: string;
+  description?: string;
+  avatarUrl?: string;
+  projectTypeKey?: string;
 };
 
 export async function fetchProjects(): Promise<JiraProject[]> {

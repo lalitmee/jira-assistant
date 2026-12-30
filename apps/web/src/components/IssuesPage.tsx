@@ -537,14 +537,14 @@ export function IssuesPage({ siteUrl, canWrite, project = '', onLogWork }: Issue
                             </div>
 
                             {canWrite && (
-                              <Button
-                                size="sm"
-                                className="btn-icon-inline"
+                              <button
+                                type="button"
+                                className={styles.logWorkBtn}
                                 onClick={() => onLogWork(issue.key, issue.summary)}
                               >
-                                <AddIcon width={15} height={15} />
+                                <AddIcon width={14} height={14} />
                                 <span>Log work</span>
-                              </Button>
+                              </button>
                             )}
                           </div>
                         </article>

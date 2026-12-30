@@ -2225,35 +2225,58 @@ a:hover {
   flex: none;
 }
 
-.topbar-space-wrap {
+.topbar-space-btn {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   height: 36px;
-  padding: 0 10px;
+  max-width: 220px;
+  padding: 0 12px 0 10px;
   border-radius: var(--pill-radius);
   background: var(--bg);
   border: 1px solid var(--border);
-  transition: border-color 0.14s ease;
-}
-
-.topbar-space-wrap:hover {
-  border-color: var(--blue);
-}
-
-.topbar-space-select {
-  border: none;
-  background: transparent;
   color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  max-width: 190px;
-  height: 100%;
   cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease;
 }
 
-.topbar-space-select:focus {
-  outline: none;
+.topbar-space-btn:hover,
+.topbar-space-btn.active {
+  border-color: var(--blue);
+}
+
+.topbar-space-btn.active {
+  background: var(--blue-soft);
+}
+
+.topbar-space-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.topbar-space-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.topbar-space-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-space-chevron {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transform: rotate(90deg);
 }
 
 .user-menu-item.active {

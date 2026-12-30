@@ -523,6 +523,9 @@ function sanitizeProjectKey(project?: string): string {
 export type JiraProject = {
   key: string;
   name: string;
+  description?: string;
+  avatarUrl?: string;
+  projectTypeKey?: string;
 };
 
 export async function fetchProjects(
@@ -530,17 +533,39 @@ export async function fetchProjects(
 ): Promise<{ projects: JiraProject[]; session: SessionData }> {
   const { res, session: next } = await jiraFetch(
     session,
-    '/project/search?maxResults=100&orderBy=name',
+    '/project/search?maxResults=100&orderBy=name&expand=description',
   );
   if (!res.ok) {
     throw new Error(`Jira projects failed (${res.status}): ${await res.text()}`);
   }
   const data = (await res.json()) as {
-    values?: Array<{ key?: string; name?: string }>;
+    values?: Array<{
+      key?: string;
+      name?: string;
+      description?: string;
+      avatarUrls?: Record<string, string>;
+      projectTypeKey?: string;
+    }>;
   };
   const projects: JiraProject[] = (data.values ?? [])
-    .filter((p): p is { key: string; name: string } => Boolean(p.key && p.name))
-    .map((p) => ({ key: p.key, name: p.name }));
+    .filter(
+      (
+        p,
+      ): p is {
+        key: string;
+        name: string;
+        description?: string;
+        avatarUrls?: Record<string, string>;
+        projectTypeKey?: string;
+      } => Boolean(p.key && p.name),
+    )
+    .map((p) => ({
+      key: p.key,
+      name: p.name,
+      description: p.description?.trim() || undefined,
+      avatarUrl: p.avatarUrls?.['48x48'] ?? p.avatarUrls?.['32x32'] ?? p.avatarUrls?.['24x24'],
+      projectTypeKey: p.projectTypeKey || undefined,
+    }));
   return { projects, session: next };
 }
 
