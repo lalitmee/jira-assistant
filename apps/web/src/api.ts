@@ -357,12 +357,18 @@ export type JiraProject = {
   projectTypeKey?: string;
 };
 
-export async function fetchProjects(): Promise<JiraProject[]> {
+export async function fetchProjects(query = ''): Promise<JiraProject[]> {
   if (isAppsScript()) {
-    const result = await scriptCall<{ projects: JiraProject[] } | ScriptFailure>('jiraProjects');
+    const result = await scriptCall<{ projects: JiraProject[] } | ScriptFailure>(
+      'jiraProjects',
+      query,
+    );
     return unwrapScriptResult(result).projects;
   }
-  const res = await fetch('/api/projects', { credentials: 'include' });
+  const params = new URLSearchParams();
+  if (query.trim()) params.set('q', query.trim());
+  const qs = params.toString();
+  const res = await fetch(`/api/projects${qs ? `?${qs}` : ''}`, { credentials: 'include' });
   const data = await parseJson<{ projects: JiraProject[] }>(res);
   return data.projects;
 }

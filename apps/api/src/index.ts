@@ -235,7 +235,8 @@ app.get('/api/projects', async (c) => {
   if (!session) return c.json({ error: 'Unauthorized' }, 401);
 
   try {
-    const result = await fetchProjects(session);
+    const query = c.req.query('q') ?? '';
+    const result = await fetchProjects(session, query);
     if (result.session !== session) await setSession(c, result.session);
     return c.json({ projects: result.projects });
   } catch (err) {

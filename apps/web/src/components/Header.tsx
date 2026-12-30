@@ -42,6 +42,11 @@ export function Header({
             <img className="brand-logo" src="/jira-assistant.png" alt="" width={28} height={28} />
             <h1>{isAppsScript() ? 'Jira Assistant' : 'Worklog Auditor'}</h1>
           </button>
+        </div>
+
+        {me && controls ? <div className="topbar-controls">{controls}</div> : null}
+
+        <div className="user-meta">
           {me && onNavigate ? (
             <nav className="topbar-nav" aria-label="Primary">
               <button
@@ -73,11 +78,6 @@ export function Header({
               </button>
             </nav>
           ) : null}
-        </div>
-
-        <div className="topbar-controls">{me ? controls : null}</div>
-
-        <div className="user-meta">
           {me && onSelectProject && projects.length > 0 ? (
             <button
               type="button"
@@ -100,7 +100,7 @@ export function Header({
                 <GroupIcon width={15} height={15} className="topbar-space-icon" />
               )}
               <span className="topbar-space-label">
-                {activeProject ? activeProject.name : 'All spaces'}
+                {activeProject ? activeProject.name : selectedProject || 'All spaces'}
               </span>
               <ChevronRight width={14} height={14} className="topbar-space-chevron" />
             </button>

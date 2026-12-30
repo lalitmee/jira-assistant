@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { JiraProject } from '../api';
+import { fetchProjects, type JiraProject } from '../api';
 import styles from './SpaceDrawer.module.css';
 import { GroupIcon, SearchIcon } from './ui/icons';
 
@@ -22,11 +22,15 @@ function formatProjectType(typeKey?: string): string | null {
 
 export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose }: Props) {
   const [query, setQuery] = useState('');
+  const [remoteResults, setRemoteResults] = useState<JiraProject[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
+    setRemoteResults(null);
+    setSearching(false);
     const timer = setTimeout(() => {
       inputRef.current?.focus();
     }, 60);
@@ -40,16 +44,47 @@ export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose
     };
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setRemoteResults(null);
+      setSearching(false);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      fetchProjects(trimmed)
+        .then((found) => {
+          if (active) {
+            setRemoteResults(found);
+            setSearching(false);
+          }
+        })
+        .catch(() => {
+          if (active) setSearching(false);
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [open, query]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return projects;
-    return projects.filter(
+    const localMatches = projects.filter(
       (p) =>
         p.key.toLowerCase().includes(q) ||
         p.name.toLowerCase().includes(q) ||
         (p.description?.toLowerCase().includes(q) ?? false),
     );
-  }, [projects, query]);
+    if (!remoteResults) return localMatches;
+    const seen = new Set(remoteResults.map((p) => p.key));
+    return [...remoteResults, ...localMatches.filter((p) => !seen.has(p.key))];
+  }, [projects, query, remoteResults]);
 
   const handleChoose = (key: string) => {
     onSelect(key);
@@ -107,7 +142,9 @@ export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose
                   autoComplete="off"
                   onChange={(e) => setQuery(e.target.value)}
                 />
-                {query ? (
+                {searching ? (
+                  <span className={styles.searchStatus}>Searching…</span>
+                ) : query ? (
                   <button
                     type="button"
                     className={styles.clearBtn}

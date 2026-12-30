@@ -528,44 +528,73 @@ export type JiraProject = {
   projectTypeKey?: string;
 };
 
+type RawJiraProject = {
+  key?: string;
+  name?: string;
+  description?: string;
+  avatarUrls?: Record<string, string>;
+  projectTypeKey?: string;
+};
+
+function mapJiraProject(p: RawJiraProject): JiraProject | null {
+  if (!p.key || !p.name) return null;
+  return {
+    key: p.key,
+    name: p.name,
+    description: p.description?.trim() || undefined,
+    avatarUrl: p.avatarUrls?.['48x48'] ?? p.avatarUrls?.['32x32'] ?? p.avatarUrls?.['24x24'],
+    projectTypeKey: p.projectTypeKey || undefined,
+  };
+}
+
 export async function fetchProjects(
   session: SessionData,
+  query = '',
 ): Promise<{ projects: JiraProject[]; session: SessionData }> {
-  const { res, session: next } = await jiraFetch(
-    session,
-    '/project/search?maxResults=100&orderBy=name&expand=description',
-  );
+  const trimmed = query.trim();
+  const params = new URLSearchParams({
+    maxResults: '50',
+    orderBy: 'name',
+    expand: 'description',
+  });
+  if (trimmed) params.set('query', trimmed);
+
+  let next = session;
+  const seen = new Set<string>();
+  const projects: JiraProject[] = [];
+
+  if (!trimmed) {
+    try {
+      const recent = await jiraFetch(next, '/project/recent?expand=description');
+      next = recent.session;
+      if (recent.res.ok) {
+        const list = (await recent.res.json()) as RawJiraProject[];
+        for (const raw of list) {
+          const mapped = mapJiraProject(raw);
+          if (mapped && !seen.has(mapped.key)) {
+            seen.add(mapped.key);
+            projects.push(mapped);
+          }
+        }
+      }
+    } catch {
+      // Fall back to /project/search if /project/recent is unavailable.
+    }
+  }
+
+  const { res, session: afterSearch } = await jiraFetch(next, `/project/search?${params}`);
+  next = afterSearch;
   if (!res.ok) {
     throw new Error(`Jira projects failed (${res.status}): ${await res.text()}`);
   }
-  const data = (await res.json()) as {
-    values?: Array<{
-      key?: string;
-      name?: string;
-      description?: string;
-      avatarUrls?: Record<string, string>;
-      projectTypeKey?: string;
-    }>;
-  };
-  const projects: JiraProject[] = (data.values ?? [])
-    .filter(
-      (
-        p,
-      ): p is {
-        key: string;
-        name: string;
-        description?: string;
-        avatarUrls?: Record<string, string>;
-        projectTypeKey?: string;
-      } => Boolean(p.key && p.name),
-    )
-    .map((p) => ({
-      key: p.key,
-      name: p.name,
-      description: p.description?.trim() || undefined,
-      avatarUrl: p.avatarUrls?.['48x48'] ?? p.avatarUrls?.['32x32'] ?? p.avatarUrls?.['24x24'],
-      projectTypeKey: p.projectTypeKey || undefined,
-    }));
+  const data = (await res.json()) as { values?: RawJiraProject[] };
+  for (const raw of data.values ?? []) {
+    const mapped = mapJiraProject(raw);
+    if (mapped && !seen.has(mapped.key)) {
+      seen.add(mapped.key);
+      projects.push(mapped);
+    }
+  }
   return { projects, session: next };
 }
 
