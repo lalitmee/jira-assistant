@@ -13,8 +13,8 @@
   flex-direction: column;
   gap: 12px;
   background: var(--bg);
-  margin: -20px -28px 0;
-  padding: 16px 28px 14px;
+  margin: -10px -24px 0;
+  padding: 14px 24px 12px;
   border-bottom: 1px solid var(--border);
 }
 
