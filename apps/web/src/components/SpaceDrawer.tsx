@@ -131,9 +131,7 @@ export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose
                     <GroupIcon width={18} height={18} />
                   </span>
                   <div className={styles.itemBody}>
-                    <div className={styles.itemTop}>
-                      <span className={styles.itemName}>All spaces</span>
-                    </div>
+                    <span className={styles.itemName}>All spaces</span>
                     <p className={styles.itemDesc}>
                       Show worklogs, issues, and sprints across every Jira space
                     </p>
@@ -166,8 +164,8 @@ export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose
                         <span className={styles.logo}>{project.key.slice(0, 2)}</span>
                       )}
                       <div className={styles.itemBody}>
-                        <div className={styles.itemTop}>
-                          <span className={styles.itemName}>{project.name}</span>
+                        <span className={styles.itemName}>{project.name}</span>
+                        <div className={styles.itemMeta}>
                           <span className={styles.keyPill}>{project.key}</span>
                           {typeLabel ? <span className={styles.typePill}>{typeLabel}</span> : null}
                         </div>
