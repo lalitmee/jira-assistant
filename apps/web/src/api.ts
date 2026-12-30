@@ -10,6 +10,8 @@ export type Me = {
   canWrite?: boolean;
 };
 
+export type IssueScope = 'assigned' | 'active-sprint' | 'reported';
+
 export type IssueSummary = {
   key: string;
   summary: string;
@@ -17,6 +19,9 @@ export type IssueSummary = {
   type: string | null;
   priority: string | null;
   dueDate: string | null;
+  assignee?: string | null;
+  sprints?: string[];
+  updated?: string | null;
 };
 
 export type SprintIssueTotal = {
@@ -24,6 +29,8 @@ export type SprintIssueTotal = {
   issueSummary: string;
   seconds: number;
   devEstHours: number | null;
+  assignee?: string | null;
+  status?: string | null;
 };
 
 export type SprintGroup = {
@@ -374,15 +381,19 @@ function unwrapScriptResult<T>(result: T | ScriptFailure): T {
   return result;
 }
 
-export async function searchIssues(query: string): Promise<IssueSummary[]> {
+export async function searchIssues(
+  query: string,
+  scope: IssueScope = 'assigned',
+): Promise<IssueSummary[]> {
   if (isAppsScript()) {
     const result = await scriptCall<{ issues: IssueSummary[] } | ScriptFailure>(
       'jiraSearchIssues',
       query,
+      scope,
     );
     return unwrapScriptResult(result).issues;
   }
-  const params = new URLSearchParams({ q: query });
+  const params = new URLSearchParams({ q: query, scope });
   const res = await fetch(`/api/issues?${params}`, { credentials: 'include' });
   const data = await parseJson<{ issues: IssueSummary[] }>(res);
   return data.issues;

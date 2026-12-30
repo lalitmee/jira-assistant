@@ -15,8 +15,43 @@ import {
   type SprintWorklog,
 } from './sprints.js';
 
-/** Jira Sprint field on this site (company-managed boards). */
-const SPRINT_FIELD = 'customfield_10020';
+/** Fallback Jira Sprint field ID when `/rest/api/3/field` cannot be read. */
+const DEFAULT_SPRINT_FIELD = 'customfield_10020';
+
+const sprintFieldCache = new Map<string, string>();
+
+type JiraFieldDef = {
+  id?: string;
+  name?: string;
+  schema?: { custom?: string };
+};
+
+/**
+ * Discovers the Sprint custom field ID for a Jira Cloud site once per cloudId,
+ * avoiding a hardcoded `customfield_10020` assumption across sites.
+ */
+async function resolveSprintField(
+  session: SessionData,
+): Promise<{ fieldId: string; session: SessionData }> {
+  const cached = sprintFieldCache.get(session.cloudId);
+  if (cached) return { fieldId: cached, session };
+
+  try {
+    const { res, session: next } = await jiraFetch(session, '/rest/api/3/field');
+    if (res.ok) {
+      const fields = (await res.json()) as JiraFieldDef[];
+      const match =
+        fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint') ??
+        fields.find((f) => f.name?.toLowerCase() === 'sprint' && f.id?.startsWith('customfield_'));
+      const fieldId = match?.id ?? DEFAULT_SPRINT_FIELD;
+      sprintFieldCache.set(next.cloudId, fieldId);
+      return { fieldId, session: next };
+    }
+    return { fieldId: DEFAULT_SPRINT_FIELD, session: next };
+  } catch {
+    return { fieldId: DEFAULT_SPRINT_FIELD, session };
+  }
+}
 
 type TokenResponse = {
   access_token: string;
@@ -61,12 +96,13 @@ type JiraIssue = {
       worklogs: JiraWorklog[];
     };
     customfield_10301?: number | null;
-    /** Sprint field: array of sprint names (team-managed) or objects (company-managed). */
-    customfield_10020?: unknown;
     status?: { name?: string };
     issuetype?: { name?: string };
     priority?: { name?: string };
     duedate?: string | null;
+    assignee?: { displayName?: string } | null;
+    updated?: string;
+    [key: string]: unknown;
   };
 };
 
@@ -294,6 +330,7 @@ function extractComment(comment: unknown): string | null {
 async function searchIssues(
   session: SessionData,
   jql: string,
+  sprintField: string,
 ): Promise<{ issues: JiraIssue[]; session: SessionData }> {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;
@@ -304,7 +341,7 @@ async function searchIssues(
     const body: Record<string, unknown> = {
       jql,
       maxResults: 100,
-      fields: ['summary', 'worklog', DEV_EST_FIELD, SPRINT_FIELD],
+      fields: ['summary', 'worklog', 'assignee', 'status', DEV_EST_FIELD, sprintField],
     };
     if (nextPageToken) body.nextPageToken = nextPageToken;
 
@@ -315,7 +352,7 @@ async function searchIssues(
     current = next;
 
     if (res.status === 404 || res.status === 410) {
-      return searchIssuesClassic(current, jql);
+      return searchIssuesClassic(current, jql, sprintField);
     }
     if (!res.ok) {
       const text = await res.text();
@@ -338,6 +375,7 @@ async function searchIssues(
 async function searchIssuesClassic(
   session: SessionData,
   jql: string,
+  sprintField: string,
 ): Promise<{ issues: JiraIssue[]; session: SessionData }> {
   const issues: JiraIssue[] = [];
   let startAt = 0;
@@ -346,7 +384,7 @@ async function searchIssuesClassic(
   for (;;) {
     const { res, session: next } = await jiraFetch(
       current,
-      `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=summary,worklog,${DEV_EST_FIELD},${SPRINT_FIELD}`,
+      `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=summary,worklog,assignee,status,${DEV_EST_FIELD},${sprintField}`,
     );
     current = next;
     if (!res.ok) {
@@ -487,21 +525,28 @@ export async function fetchWorklogsForRange(
   totalSeconds: number;
   days: ReturnType<typeof groupWorklogsByDay>['days'];
   sprintByIssue: Record<string, string[]>;
+  issueMeta: Record<string, { assignee: string | null; status: string | null }>;
   session: SessionData;
 }> {
   assertDateRange(from, to);
   const startedAt = Date.now();
+  const { fieldId: sprintField, session: afterField } = await resolveSprintField(session);
   const jql = `worklogAuthor = currentUser() AND worklogDate >= "${from}" AND worklogDate <= "${to}" ORDER BY updated DESC`;
-  const { issues, session: afterSearch } = await searchIssues(session, jql);
+  const { issues, session: afterSearch } = await searchIssues(afterField, jql, sprintField);
   const gate = new SessionGate(afterSearch);
 
   const needsFetch: JiraIssue[] = [];
   const entries: WorklogEntry[] = [];
   const sprintByIssue: Record<string, string[]> = {};
+  const issueMeta: Record<string, { assignee: string | null; status: string | null }> = {};
 
   for (const issue of issues) {
-    const names = sprintNamesFromField(issue.fields?.[SPRINT_FIELD]);
+    const names = sprintNamesFromField(issue.fields?.[sprintField]);
     if (names.length) sprintByIssue[issue.key] = names;
+    issueMeta[issue.key] = {
+      assignee: issue.fields?.assignee?.displayName ?? null,
+      status: issue.fields?.status?.name ?? null,
+    };
     const embedded = embeddedWorklogsComplete(issue);
     if (embedded) {
       entries.push(...toEntries(issue, embedded, afterSearch.accountId));
@@ -521,7 +566,7 @@ export async function fetchWorklogsForRange(
   console.log(
     `worklogs range ${from}..${to}: ${issues.length} issues, ${needsFetch.length} extra fetches, ${entries.length} entries, ${Date.now() - startedAt}ms`,
   );
-  return { from, to, ...grouped, sprintByIssue, session: gate.get() };
+  return { from, to, ...grouped, sprintByIssue, issueMeta, session: gate.get() };
 }
 
 /** Sprint summary for a range, built from the same worklog search the calendar uses. */
@@ -535,11 +580,14 @@ export async function fetchSprintSummary(
   const entries: SprintWorklog[] = [];
   for (const bucket of Object.values(result.days)) {
     for (const worklog of bucket.worklogs) {
+      const meta = result.issueMeta[worklog.issueKey];
       entries.push({
         issueKey: worklog.issueKey,
         issueSummary: worklog.issueSummary,
         timeSpentSeconds: worklog.timeSpentSeconds,
         devEstHours: worklog.devEstHours,
+        assignee: meta?.assignee ?? null,
+        status: meta?.status ?? null,
       });
     }
   }
@@ -551,6 +599,8 @@ export async function fetchSprintSummary(
   };
 }
 
+export type IssueScope = 'assigned' | 'active-sprint' | 'reported';
+
 export type IssueSummary = {
   key: string;
   summary: string;
@@ -558,26 +608,49 @@ export type IssueSummary = {
   type: string | null;
   priority: string | null;
   dueDate: string | null;
+  assignee: string | null;
+  sprints: string[];
+  updated: string | null;
 };
 
-const ISSUE_PICKER_FIELDS = ['summary', 'status', 'issuetype', 'priority', 'duedate'];
+const ISSUE_PICKER_FIELDS = [
+  'summary',
+  'status',
+  'issuetype',
+  'priority',
+  'duedate',
+  'assignee',
+  'updated',
+];
 
-/** Open issues assigned to the current user, optionally narrowed by free text. */
+function scopeJql(scope: IssueScope): string {
+  if (scope === 'active-sprint') return 'sprint in openSprints() AND statusCategory != Done';
+  if (scope === 'reported') return 'reporter = currentUser() AND statusCategory != Done';
+  return 'assignee = currentUser() AND statusCategory != Done';
+}
+
+/** Open issues for the selected scope, optionally narrowed by free text. */
 export async function searchMyIssues(
   session: SessionData,
   query: string,
+  scope: IssueScope = 'assigned',
 ): Promise<{ issues: IssueSummary[]; session: SessionData }> {
+  const { fieldId: sprintField, session: afterField } = await resolveSprintField(session);
   const trimmed = query.trim().replace(/"/g, '');
-  let jql = 'assignee = currentUser() AND statusCategory != Done';
+  let jql = scopeJql(scope);
   if (trimmed) {
     const escaped = trimmed.replace(/[\\^~!(){}[\]+-]/g, ' ');
     jql += ` AND (text ~ "${escaped}" OR key = "${escaped.toUpperCase()}")`;
   }
   jql += ' ORDER BY updated DESC';
 
-  const { res, session: next } = await jiraFetch(session, '/rest/api/3/search/jql', {
+  const { res, session: next } = await jiraFetch(afterField, '/rest/api/3/search/jql', {
     method: 'POST',
-    body: JSON.stringify({ jql, maxResults: 25, fields: ISSUE_PICKER_FIELDS }),
+    body: JSON.stringify({
+      jql,
+      maxResults: 50,
+      fields: [...ISSUE_PICKER_FIELDS, sprintField],
+    }),
   });
   if (!res.ok) {
     const text = await res.text();
@@ -591,6 +664,9 @@ export async function searchMyIssues(
     type: issue.fields?.issuetype?.name ?? null,
     priority: issue.fields?.priority?.name ?? null,
     dueDate: issue.fields?.duedate ?? null,
+    assignee: issue.fields?.assignee?.displayName ?? null,
+    sprints: sprintNamesFromField(issue.fields?.[sprintField]),
+    updated: issue.fields?.updated ?? null,
   }));
   return { issues, session: next };
 }

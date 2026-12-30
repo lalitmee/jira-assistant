@@ -237,8 +237,12 @@ app.get('/api/issues', async (c) => {
   const session = await getSession(c);
   if (!session) return c.json({ error: 'Unauthorized' }, 401);
 
+  const rawScope = c.req.query('scope');
+  const scope =
+    rawScope === 'active-sprint' || rawScope === 'reported' ? rawScope : 'assigned';
+
   try {
-    const result = await searchMyIssues(session, c.req.query('q') ?? '');
+    const result = await searchMyIssues(session, c.req.query('q') ?? '', scope);
     if (result.session !== session) await setSession(c, result.session);
     return c.json({ issues: result.issues });
   } catch (err) {

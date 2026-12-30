@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runViewTransition } from './lib/viewTransition';
 import { Header } from './components/Header';
+import { Footer } from './components/Footer';
 import { Legend } from './components/Legend';
 import { RangeBar } from './components/RangeBar';
 import { LayoutSwitcher } from './components/LayoutSwitcher';
@@ -22,6 +23,7 @@ import {
   getJiraAuthorizationUrl,
   isAppsScript,
   monthRange,
+  toIsoDate,
   type WorklogEntry,
 } from './api';
 import {
@@ -361,13 +363,28 @@ export function App() {
     />
   );
 
+  const todayIso = toIsoDate(new Date());
+  const openQuickLog = (issueKey?: string, issueSummary?: string) =>
+    setLogTarget({
+      mode: 'create',
+      date: selected ?? todayIso,
+      issueKey,
+      issueSummary,
+    });
+
   if (view === 'settings') {
     return (
       <div className="app-shell">
-        <Header me={me} onLogout={onLogoutClick} onBack={() => setView('calendar')} />
-        <main className="main main-settings">
+        <Header me={me} activeView={view} onLogout={onLogoutClick} onNavigate={setView} />
+        <main className="main main-settings main-wide">
           <SettingsPage />
         </main>
+        <Footer me={me} onQuickLog={() => openQuickLog()} />
+        <LogWorkDialog
+          target={logTarget}
+          onClose={() => setLogTarget(null)}
+          onSaved={refreshDay}
+        />
       </div>
     );
   }
@@ -375,21 +392,15 @@ export function App() {
   if (view === 'issues') {
     return (
       <div className="app-shell">
-        <Header me={me} onLogout={onLogoutClick} onBack={() => setView('calendar')} />
+        <Header me={me} activeView={view} onLogout={onLogoutClick} onNavigate={setView} />
         <main className="main main-settings main-wide">
           <IssuesPage
             siteUrl={me.siteUrl}
             canWrite={Boolean(me.canWrite)}
-            onLogWork={(issueKey, issueSummary) =>
-              setLogTarget({
-                mode: 'create',
-                date: selected ?? from,
-                issueKey,
-                issueSummary,
-              })
-            }
+            onLogWork={(issueKey, issueSummary) => openQuickLog(issueKey, issueSummary)}
           />
         </main>
+        <Footer me={me} onQuickLog={() => openQuickLog()} />
         <LogWorkDialog
           target={logTarget}
           onClose={() => setLogTarget(null)}
@@ -402,10 +413,22 @@ export function App() {
   if (view === 'sprints') {
     return (
       <div className="app-shell">
-        <Header me={me} onLogout={onLogoutClick} onBack={() => setView('calendar')} />
+        <Header me={me} activeView={view} onLogout={onLogoutClick} onNavigate={setView} />
         <main className="main main-settings main-wide">
-          <SprintPage from={from} to={to} siteUrl={me.siteUrl} />
+          <SprintPage
+            from={from}
+            to={to}
+            siteUrl={me.siteUrl}
+            canWrite={Boolean(me.canWrite)}
+            onLogWork={(issueKey, issueSummary) => openQuickLog(issueKey, issueSummary)}
+          />
         </main>
+        <Footer me={me} onQuickLog={() => openQuickLog()} />
+        <LogWorkDialog
+          target={logTarget}
+          onClose={() => setLogTarget(null)}
+          onSaved={refreshDay}
+        />
       </div>
     );
   }
@@ -414,10 +437,9 @@ export function App() {
     <div className="app-shell">
       <Header
         me={me}
+        activeView={view}
         onLogout={onLogoutClick}
-        onOpenSettings={() => setView('settings')}
-        onOpenIssues={() => setView('issues')}
-        onOpenSprints={() => setView('sprints')}
+        onNavigate={setView}
         controls={
           layout === 'week' ? (
             <RangeBar
@@ -551,6 +573,8 @@ export function App() {
         onClose={() => setLogTarget(null)}
         onSaved={refreshDay}
       />
+
+      <Footer me={me} onQuickLog={() => openQuickLog()} />
     </div>
   );
 }

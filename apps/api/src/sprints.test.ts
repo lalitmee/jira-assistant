@@ -27,8 +27,22 @@ describe('sprintNamesFromField', () => {
 
 describe('groupWorklogsBySprint', () => {
   const entries = [
-    { issueKey: 'A-1', issueSummary: 'First', timeSpentSeconds: 3_600, devEstHours: 8 },
-    { issueKey: 'A-1', issueSummary: 'First', timeSpentSeconds: 1_800, devEstHours: 8 },
+    {
+      issueKey: 'A-1',
+      issueSummary: 'First',
+      timeSpentSeconds: 3_600,
+      devEstHours: 8,
+      assignee: 'Lalit Kumar',
+      status: 'In Progress',
+    },
+    {
+      issueKey: 'A-1',
+      issueSummary: 'First',
+      timeSpentSeconds: 1_800,
+      devEstHours: 8,
+      assignee: 'Lalit Kumar',
+      status: 'In Progress',
+    },
     { issueKey: 'B-2', issueSummary: 'Second', timeSpentSeconds: 7_200, devEstHours: null },
     { issueKey: 'C-3', issueSummary: 'Third', timeSpentSeconds: 900, devEstHours: null },
   ];
@@ -51,6 +65,10 @@ describe('groupWorklogsBySprint', () => {
       ],
     );
     assert.equal(groups[0].issues[1].devEstHours, 8);
+    assert.equal(groups[0].issues[1].assignee, 'Lalit Kumar');
+    assert.equal(groups[0].issues[1].status, 'In Progress');
+    assert.equal(groups[0].issues[0].assignee, null);
+    assert.equal(groups[0].issues[0].status, null);
 
     assert.equal(groups[1].name, 'Sprint 13');
     assert.equal(groups[1].totalSeconds, 900);

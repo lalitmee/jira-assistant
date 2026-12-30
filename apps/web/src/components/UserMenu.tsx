@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../api';
-import { ChartIcon, ListIcon, LogOut, Settings } from './ui/icons';
+import { CalendarIcon, IssuesIcon, LogOut, Settings, SprintIcon } from './ui/icons';
 import { Divider } from './ui/Divider';
+
+export type NavView = 'calendar' | 'issues' | 'sprints' | 'settings';
 
 type Props = {
   me: Me;
+  activeView?: NavView;
   onLogout: () => void;
-  onOpenSettings?: () => void;
-  onOpenIssues?: () => void;
-  onOpenSprints?: () => void;
+  onNavigate?: (view: NavView) => void;
 };
 
 function initialsFor(name: string): string {
@@ -18,7 +19,7 @@ function initialsFor(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function UserMenu({ me, onLogout, onOpenSettings, onOpenIssues, onOpenSprints }: Props) {
+export function UserMenu({ me, activeView, onLogout, onNavigate }: Props) {
   const [open, setOpen] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -42,6 +43,11 @@ export function UserMenu({ me, onLogout, onOpenSettings, onOpenIssues, onOpenSpr
 
   const showImage = Boolean(me.avatarUrl) && me.avatarUrl !== failedAvatarUrl;
   const initials = initialsFor(me.displayName);
+
+  const go = (view: NavView) => {
+    setOpen(false);
+    onNavigate?.(view);
+  };
 
   return (
     <div className="user-menu" ref={rootRef}>
@@ -68,11 +74,7 @@ export function UserMenu({ me, onLogout, onOpenSettings, onOpenIssues, onOpenSpr
         )}
       </button>
 
-      <div
-        className={`user-menu-popover${open ? ' open' : ''}`}
-        role="menu"
-        aria-hidden={!open}
-      >
+      <div className={`user-menu-popover${open ? ' open' : ''}`} role="menu" aria-hidden={!open}>
         <div className="user-menu-header">
           <div className="user-menu-avatar" aria-hidden>
             {showImage ? (
@@ -93,53 +95,54 @@ export function UserMenu({ me, onLogout, onOpenSettings, onOpenIssues, onOpenSpr
           </div>
         </div>
         <Divider orientation="horizontal" inset />
-        {onOpenIssues ? (
-          <button
-            type="button"
-            className="user-menu-item"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onOpenIssues();
-            }}
-          >
-            <span className="user-menu-item-icon" aria-hidden>
-              <ListIcon />
-            </span>
-            My issues
-          </button>
-        ) : null}
-        {onOpenSprints ? (
-          <button
-            type="button"
-            className="user-menu-item"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onOpenSprints();
-            }}
-          >
-            <span className="user-menu-item-icon" aria-hidden>
-              <ChartIcon />
-            </span>
-            Sprint summary
-          </button>
-        ) : null}
-        {onOpenSettings ? (
-          <button
-            type="button"
-            className="user-menu-item"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onOpenSettings();
-            }}
-          >
-            <span className="user-menu-item-icon" aria-hidden>
-              <Settings />
-            </span>
-            Settings
-          </button>
+        {onNavigate ? (
+          <>
+            <button
+              type="button"
+              className={`user-menu-item${activeView === 'calendar' ? ' active' : ''}`}
+              role="menuitem"
+              onClick={() => go('calendar')}
+            >
+              <span className="user-menu-item-icon" aria-hidden>
+                <CalendarIcon />
+              </span>
+              Calendar
+            </button>
+            <button
+              type="button"
+              className={`user-menu-item${activeView === 'issues' ? ' active' : ''}`}
+              role="menuitem"
+              onClick={() => go('issues')}
+            >
+              <span className="user-menu-item-icon" aria-hidden>
+                <IssuesIcon />
+              </span>
+              My issues
+            </button>
+            <button
+              type="button"
+              className={`user-menu-item${activeView === 'sprints' ? ' active' : ''}`}
+              role="menuitem"
+              onClick={() => go('sprints')}
+            >
+              <span className="user-menu-item-icon" aria-hidden>
+                <SprintIcon />
+              </span>
+              Sprint summary
+            </button>
+            <button
+              type="button"
+              className={`user-menu-item${activeView === 'settings' ? ' active' : ''}`}
+              role="menuitem"
+              onClick={() => go('settings')}
+            >
+              <span className="user-menu-item-icon" aria-hidden>
+                <Settings />
+              </span>
+              Settings
+            </button>
+            <Divider orientation="horizontal" inset />
+          </>
         ) : null}
         <button
           type="button"
