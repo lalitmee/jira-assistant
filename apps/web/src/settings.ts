@@ -136,7 +136,10 @@ export const THEME_PREFERENCE_OPTIONS: Array<{ value: ThemePreference; label: st
 type AccentTokens = {
   blue: string;
   blueHover: string;
+  /** Translucent tint so highlighted text keeps contrast in both themes. */
   blueSoft: string;
+  /** Stronger tint reserved for focus rings around inputs and controls. */
+  blueRing: string;
   onBlue: string;
 };
 
@@ -146,33 +149,105 @@ export const ACCENT_COLORS: Record<
 > = {
   blue: {
     label: 'Blue',
-    light: { blue: '#1a73e8', blueHover: '#1765cc', blueSoft: '#e8f0fe', onBlue: '#ffffff' },
-    dark: { blue: '#8ab4f8', blueHover: '#aecbfa', blueSoft: '#174ea6', onBlue: '#171717' },
+    light: {
+      blue: '#1a73e8',
+      blueHover: '#1765cc',
+      blueSoft: 'rgba(26, 115, 232, 0.1)',
+      blueRing: 'rgba(26, 115, 232, 0.3)',
+      onBlue: '#ffffff',
+    },
+    dark: {
+      blue: '#8ab4f8',
+      blueHover: '#aecbfa',
+      blueSoft: 'rgba(138, 180, 248, 0.16)',
+      blueRing: 'rgba(138, 180, 248, 0.42)',
+      onBlue: '#171717',
+    },
   },
   violet: {
     label: 'Violet',
-    light: { blue: '#7c4dff', blueHover: '#6a3fe0', blueSoft: '#f0ebff', onBlue: '#ffffff' },
-    dark: { blue: '#b8a1ff', blueHover: '#cbb8ff', blueSoft: '#3a2a75', onBlue: '#171717' },
+    light: {
+      blue: '#7c4dff',
+      blueHover: '#6a3fe0',
+      blueSoft: 'rgba(124, 77, 255, 0.1)',
+      blueRing: 'rgba(124, 77, 255, 0.3)',
+      onBlue: '#ffffff',
+    },
+    dark: {
+      blue: '#b8a1ff',
+      blueHover: '#cbb8ff',
+      blueSoft: 'rgba(184, 161, 255, 0.16)',
+      blueRing: 'rgba(184, 161, 255, 0.42)',
+      onBlue: '#171717',
+    },
   },
   teal: {
     label: 'Teal',
-    light: { blue: '#00796b', blueHover: '#00695c', blueSoft: '#e0f2f1', onBlue: '#ffffff' },
-    dark: { blue: '#5fd3c4', blueHover: '#86e0d4', blueSoft: '#0d4740', onBlue: '#171717' },
+    light: {
+      blue: '#00796b',
+      blueHover: '#00695c',
+      blueSoft: 'rgba(0, 121, 107, 0.1)',
+      blueRing: 'rgba(0, 121, 107, 0.3)',
+      onBlue: '#ffffff',
+    },
+    dark: {
+      blue: '#5fd3c4',
+      blueHover: '#86e0d4',
+      blueSoft: 'rgba(95, 211, 196, 0.16)',
+      blueRing: 'rgba(95, 211, 196, 0.42)',
+      onBlue: '#171717',
+    },
   },
   amber: {
     label: 'Amber',
-    light: { blue: '#b26a00', blueHover: '#955900', blueSoft: '#fff4e0', onBlue: '#ffffff' },
-    dark: { blue: '#f5c06b', blueHover: '#f8d094', blueSoft: '#4d3400', onBlue: '#171717' },
+    light: {
+      blue: '#b26a00',
+      blueHover: '#955900',
+      blueSoft: 'rgba(178, 106, 0, 0.1)',
+      blueRing: 'rgba(178, 106, 0, 0.3)',
+      onBlue: '#ffffff',
+    },
+    dark: {
+      blue: '#f5c06b',
+      blueHover: '#f8d094',
+      blueSoft: 'rgba(245, 192, 107, 0.16)',
+      blueRing: 'rgba(245, 192, 107, 0.42)',
+      onBlue: '#171717',
+    },
   },
   rose: {
     label: 'Rose',
-    light: { blue: '#c2185b', blueHover: '#a81350', blueSoft: '#fdeaf1', onBlue: '#ffffff' },
-    dark: { blue: '#ff9dbd', blueHover: '#ffb8d0', blueSoft: '#5c1330', onBlue: '#171717' },
+    light: {
+      blue: '#c2185b',
+      blueHover: '#a81350',
+      blueSoft: 'rgba(194, 24, 91, 0.1)',
+      blueRing: 'rgba(194, 24, 91, 0.3)',
+      onBlue: '#ffffff',
+    },
+    dark: {
+      blue: '#ff9dbd',
+      blueHover: '#ffb8d0',
+      blueSoft: 'rgba(255, 157, 189, 0.16)',
+      blueRing: 'rgba(255, 157, 189, 0.42)',
+      onBlue: '#171717',
+    },
   },
   green: {
     label: 'Green',
-    light: { blue: '#1e8e3e', blueHover: '#188038', blueSoft: '#e6f4ea', onBlue: '#ffffff' },
-    dark: { blue: '#81c995', blueHover: '#a5dab5', blueSoft: '#0d652d', onBlue: '#171717' },
+    light: {
+      blue: '#1e8e3e',
+      blueHover: '#188038',
+      blueSoft: 'rgba(30, 142, 62, 0.1)',
+      blueRing: 'rgba(30, 142, 62, 0.3)',
+      onBlue: '#ffffff',
+    },
+    dark: {
+      blue: '#81c995',
+      blueHover: '#a5dab5',
+      blueSoft: 'rgba(129, 201, 149, 0.16)',
+      blueRing: 'rgba(129, 201, 149, 0.42)',
+      onBlue: '#171717',
+    },
   },
 };
 
@@ -548,6 +623,7 @@ function applyAccentTokens(settings: Settings, resolvedTheme: ResolvedTheme): vo
   root.setProperty('--blue', tokens.blue);
   root.setProperty('--blue-hover', tokens.blueHover);
   root.setProperty('--blue-soft', tokens.blueSoft);
+  root.setProperty('--blue-ring', tokens.blueRing);
   root.setProperty('--on-blue', tokens.onBlue);
 }
 

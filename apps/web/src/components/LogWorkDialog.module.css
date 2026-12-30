@@ -185,7 +185,7 @@
 .textarea:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 2px var(--blue-soft);
+  box-shadow: 0 0 0 2px var(--blue-ring);
 }
 
 .textarea {

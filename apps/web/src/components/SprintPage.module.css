@@ -103,7 +103,7 @@
 .searchInput:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 2px var(--blue-soft);
+  box-shadow: 0 0 0 2px var(--blue-ring);
 }
 
 .selectWrap {
@@ -278,6 +278,7 @@
   border-radius: var(--pill-radius);
   background: var(--blue-soft);
   color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue-ring);
 }
 
 .total {
@@ -390,6 +391,7 @@
 .tone_info {
   background: var(--blue-soft);
   color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue-ring);
 }
 
 .tone_warn {

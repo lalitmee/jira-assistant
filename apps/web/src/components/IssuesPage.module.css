@@ -61,6 +61,7 @@
   border-radius: var(--pill-radius);
   background: var(--blue-soft);
   color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue-ring);
   font-size: 12px;
   font-weight: 600;
 }
@@ -97,6 +98,7 @@
 .scopePillActive {
   background: var(--blue-soft);
   color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue-ring);
   font-weight: 600;
 }
 
@@ -165,7 +167,7 @@
 .searchInput:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 2px var(--blue-soft);
+  box-shadow: 0 0 0 2px var(--blue-ring);
 }
 
 .filterGroup {
@@ -333,6 +335,7 @@
 .tone_info {
   background: var(--blue-soft);
   color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue-ring);
 }
 
 .tone_warn {
