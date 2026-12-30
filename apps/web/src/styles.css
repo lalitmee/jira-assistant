@@ -1917,7 +1917,7 @@ a:hover {
   max-width: 960px;
 }
 
-.topbar .brand button {
+.topbar .brand > button:not(.brand-home-btn) {
   margin-left: -8px;
 }
 
@@ -2170,6 +2170,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
   border: none;
   background: transparent;
   color: var(--text-secondary);
