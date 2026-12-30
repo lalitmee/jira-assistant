@@ -1,9 +1,21 @@
+import { motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import { isAppsScript, type JiraProject, type Me } from '../api';
+import { useSettings } from '../SettingsContext';
+import { resolveReducedMotion } from '../settings';
 import { SpaceDrawer } from './SpaceDrawer';
 import { ThemeToggle } from './ThemeToggle';
 import { type NavView, UserMenu } from './UserMenu';
 import { CalendarIcon, ChevronRight, GroupIcon, IssuesIcon, SprintIcon } from './ui/icons';
+
+/** Matches the calendar page slide so nav and content motion feel identical. */
+const NAV_SLIDE_TRANSITION = { duration: 0.32, ease: [0.33, 1, 0.68, 1] } as const;
+
+const NAV_TABS: Array<{ view: NavView; label: string; icon: ReactNode }> = [
+  { view: 'calendar', label: 'Calendar', icon: <CalendarIcon className="topbar-nav-icon" /> },
+  { view: 'issues', label: 'My issues', icon: <IssuesIcon className="topbar-nav-icon" /> },
+  { view: 'sprints', label: 'Sprints', icon: <SprintIcon className="topbar-nav-icon" /> },
+];
 
 type Props = {
   me: Me | null;
@@ -27,7 +39,10 @@ export function Header({
   onSelectProject,
 }: Props) {
   const [spaceDrawerOpen, setSpaceDrawerOpen] = useState(false);
+  const { settings } = useSettings();
   const activeProject = projects.find((p) => p.key === selectedProject) ?? null;
+  const reduceMotion = resolveReducedMotion(settings.reducedMotion);
+  const showNav = Boolean(me && onNavigate);
 
   return (
     <>
@@ -47,35 +62,30 @@ export function Header({
         {me && controls ? <div className="topbar-controls">{controls}</div> : null}
 
         <div className="user-meta">
-          {me && onNavigate ? (
+          {showNav && onNavigate ? (
             <nav className="topbar-nav" aria-label="Primary">
-              <button
-                type="button"
-                className={`topbar-nav-tab${activeView === 'calendar' ? ' active' : ''}`}
-                aria-current={activeView === 'calendar' ? 'page' : undefined}
-                onClick={() => onNavigate('calendar')}
-              >
-                <CalendarIcon className="topbar-nav-icon" />
-                <span>Calendar</span>
-              </button>
-              <button
-                type="button"
-                className={`topbar-nav-tab${activeView === 'issues' ? ' active' : ''}`}
-                aria-current={activeView === 'issues' ? 'page' : undefined}
-                onClick={() => onNavigate('issues')}
-              >
-                <IssuesIcon className="topbar-nav-icon" />
-                <span>My issues</span>
-              </button>
-              <button
-                type="button"
-                className={`topbar-nav-tab${activeView === 'sprints' ? ' active' : ''}`}
-                aria-current={activeView === 'sprints' ? 'page' : undefined}
-                onClick={() => onNavigate('sprints')}
-              >
-                <SprintIcon className="topbar-nav-icon" />
-                <span>Sprints</span>
-              </button>
+              {NAV_TABS.map((tab) => {
+                const isActive = activeView === tab.view;
+                return (
+                  <button
+                    key={tab.view}
+                    type="button"
+                    className={`topbar-nav-tab${isActive ? ' active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => onNavigate(tab.view)}
+                  >
+                    {isActive ? (
+                      <motion.span
+                        layoutId="topbar-nav-pill"
+                        className="topbar-nav-pill"
+                        transition={reduceMotion ? { duration: 0 } : NAV_SLIDE_TRANSITION}
+                      />
+                    ) : null}
+                    <span className="topbar-nav-tab-icon">{tab.icon}</span>
+                    <span className="topbar-nav-tab-label">{tab.label}</span>
+                  </button>
+                );
+              })}
             </nav>
           ) : null}
           {me && onSelectProject && projects.length > 0 ? (
