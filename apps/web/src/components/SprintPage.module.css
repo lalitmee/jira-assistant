@@ -143,6 +143,17 @@
   cursor: pointer;
 }
 
+/* Sprint names change with the loaded range, so pin the width and ellipsize. */
+.selectWrapSprint {
+  width: 168px;
+}
+
+.selectWrapSprint .select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .select:focus {
   outline: none;
 }

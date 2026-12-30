@@ -409,7 +409,10 @@ export function IssuesPage({ siteUrl, canWrite, project = '', onLogWork }: Issue
               </select>
             </label>
 
-            <label className={styles.selectWrap} aria-label="Filter by sprint">
+            <label
+              className={`${styles.selectWrap} ${styles.selectWrapSprint}`}
+              aria-label="Filter by sprint"
+            >
               <SprintIcon width={14} height={14} className={styles.selectIcon} />
               <select
                 className={styles.select}

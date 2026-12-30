@@ -233,6 +233,18 @@
   cursor: pointer;
 }
 
+/* Sprint names differ per scope, so a content-sized select would change width
+   on every tab switch. Pin it and let long names ellipsize instead. */
+.selectWrapSprint {
+  width: 168px;
+}
+
+.selectWrapSprint .select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .select:focus {
   outline: none;
 }
