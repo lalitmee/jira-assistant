@@ -1,13 +1,27 @@
-import { Hono } from 'hono';
-import { cors } from 'hono/cors';
-import { serve } from '@hono/node-server';
-import { serveStatic } from '@hono/node-server/serve-static';
-import type { Context } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { assertDateRange } from './dates.js';
 import { env } from './env.js';
+import {
+  addWorklog,
+  buildAuthorizeUrl,
+  buildSessionAfterOAuth,
+  deleteWorklog,
+  fetchMyself,
+  fetchProjects,
+  fetchSprintSummary,
+  fetchWorklogsForRange,
+  pickAvatarUrl,
+  searchMyIssues,
+  updateWorklog,
+} from './jira.js';
 import {
   clearOAuthState,
   clearSession,
@@ -16,24 +30,7 @@ import {
   setOAuthState,
   setSession,
 } from './session.js';
-import {
-  addWorklog,
-  buildAuthorizeUrl,
-  buildSessionAfterOAuth,
-  deleteWorklog,
-  fetchMyself,
-  fetchSprintSummary,
-  fetchWorklogsForRange,
-  pickAvatarUrl,
-  searchMyIssues,
-  updateWorklog,
-} from './jira.js';
-import { assertDateRange } from './dates.js';
-import {
-  buildWorklogPayload,
-  canWriteWorklogs,
-  parseDurationToSeconds,
-} from './worklogWrite.js';
+import { buildWorklogPayload, canWriteWorklogs, parseDurationToSeconds } from './worklogWrite.js';
 
 const app = new Hono();
 
@@ -233,16 +230,29 @@ app.delete('/api/worklogs/:issueKey/:worklogId', async (c) => {
   }
 });
 
+app.get('/api/projects', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  try {
+    const result = await fetchProjects(session);
+    if (result.session !== session) await setSession(c, result.session);
+    return c.json({ projects: result.projects });
+  } catch (err) {
+    return writeError(c, err);
+  }
+});
+
 app.get('/api/issues', async (c) => {
   const session = await getSession(c);
   if (!session) return c.json({ error: 'Unauthorized' }, 401);
 
   const rawScope = c.req.query('scope');
-  const scope =
-    rawScope === 'active-sprint' || rawScope === 'reported' ? rawScope : 'assigned';
+  const scope = rawScope === 'active-sprint' || rawScope === 'reported' ? rawScope : 'assigned';
+  const project = c.req.query('project') || '';
 
   try {
-    const result = await searchMyIssues(session, c.req.query('q') ?? '', scope);
+    const result = await searchMyIssues(session, c.req.query('q') ?? '', scope, project);
     if (result.session !== session) await setSession(c, result.session);
     return c.json({ issues: result.issues });
   } catch (err) {
@@ -257,10 +267,11 @@ app.get('/api/sprints', async (c) => {
   const from = c.req.query('from') || '';
   const to = c.req.query('to') || '';
   const timeZone = c.req.header('x-timezone') || c.req.query('tz') || 'UTC';
+  const project = c.req.query('project') || '';
 
   try {
     assertDateRange(from, to);
-    const result = await fetchSprintSummary(session, from, to, timeZone);
+    const result = await fetchSprintSummary(session, from, to, timeZone, project);
     if (result.session !== session) await setSession(c, result.session);
     return c.json({ from: result.from, to: result.to, sprints: result.sprints });
   } catch (err) {
@@ -275,16 +286,17 @@ app.get('/api/worklogs', async (c) => {
   const from = c.req.query('from') || '';
   const to = c.req.query('to') || '';
   const timeZone = c.req.header('x-timezone') || c.req.query('tz') || 'UTC';
+  const project = c.req.query('project') || '';
 
   try {
     assertDateRange(from, to);
-    const cacheKey = `${session.accountId}|${from}|${to}|${timeZone}`;
+    const cacheKey = `${session.accountId}|${from}|${to}|${timeZone}|${project}`;
     const cached = worklogCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return c.json(cached.payload);
     }
 
-    const result = await fetchWorklogsForRange(session, from, to, timeZone);
+    const result = await fetchWorklogsForRange(session, from, to, timeZone, project);
     if (result.session !== session) await setSession(c, result.session);
     const payload = {
       from: result.from,

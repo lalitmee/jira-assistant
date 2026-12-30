@@ -4,6 +4,7 @@
   --blue: #1a73e8;
   --blue-hover: #1765cc;
   --blue-soft: #e8f0fe;
+  --on-blue: #ffffff;
   --text: #202124;
   --text-secondary: #5f6368;
   --border: #dadce0;
@@ -35,6 +36,7 @@
   --blue: #8ab4f8;
   --blue-hover: #aecbfa;
   --blue-soft: #174ea6;
+  --on-blue: #171717;
   --text: #e8eaed;
   --text-secondary: #9aa0a6;
   --border: #3c4043;
@@ -1692,27 +1694,45 @@ a:hover {
 
 .entry-actions {
   display: flex;
-  gap: 4px;
-  margin-top: 4px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
 }
 
 .entry-action {
-  border: none;
-  background: transparent;
-  padding: 2px 6px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 4px 10px;
+  border-radius: var(--pill-radius);
   font: inherit;
   font-size: 12px;
-  color: var(--text-secondary);
+  font-weight: 500;
+  color: var(--text);
   cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .entry-action:hover {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.entry-action-danger {
+  color: var(--danger);
+  margin-left: auto;
 }
 
 .entry-action-danger:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
   color: var(--danger);
 }
 
@@ -2203,6 +2223,37 @@ a:hover {
   width: 16px;
   height: 16px;
   flex: none;
+}
+
+.topbar-space-wrap {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--pill-radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: border-color 0.14s ease;
+}
+
+.topbar-space-wrap:hover {
+  border-color: var(--blue);
+}
+
+.topbar-space-select {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  max-width: 190px;
+  height: 100%;
+  cursor: pointer;
+}
+
+.topbar-space-select:focus {
+  outline: none;
 }
 
 .user-menu-item.active {

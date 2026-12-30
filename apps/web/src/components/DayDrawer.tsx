@@ -10,6 +10,7 @@ import {
 } from '../settings';
 import { hoursStatus, parseLocal } from './DayChip';
 import { Button } from './ui/Button';
+import { DeleteIcon, EditIcon, RepeatIcon } from './ui/icons';
 
 type Props = {
   open: boolean;
@@ -120,17 +121,20 @@ function EntryActions({
 }) {
   if (!canWrite) return null;
   return (
-    <span className="entry-actions">
+    <div className="entry-actions">
       <button type="button" className="entry-action" onClick={onEdit}>
-        Edit
+        <EditIcon width={13} height={13} />
+        <span>Edit</span>
       </button>
       <button type="button" className="entry-action" onClick={onRepeat}>
-        Repeat
+        <RepeatIcon width={13} height={13} />
+        <span>Repeat</span>
       </button>
       <button type="button" className="entry-action entry-action-danger" onClick={onDelete}>
-        Delete
+        <DeleteIcon width={13} height={13} />
+        <span>Delete</span>
       </button>
-    </span>
+    </div>
   );
 }
 

@@ -36,14 +36,15 @@
 
 .primary {
   background: var(--blue);
-  color: #fff;
+  color: var(--on-blue);
+  font-weight: 600;
   border: none;
 }
 
 .primary:hover:not(:disabled) {
   background: var(--blue-hover);
   box-shadow: var(--shadow);
-  color: #fff;
+  color: var(--on-blue);
   text-decoration: none;
 }
 

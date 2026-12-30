@@ -1,19 +1,19 @@
-import { ATLASSIAN_SCOPES, env } from './env.js';
-import type { SessionData } from './session.js';
 import {
   assertDateRange,
   DEV_EST_FIELD,
   groupWorklogsByDay,
-  withIssueTotals,
   type WorklogEntry,
+  withIssueTotals,
 } from './dates.js';
-import { parseGrantedScopes, canWriteWorklogs, type WorklogPayload } from './worklogWrite.js';
+import { ATLASSIAN_SCOPES, env } from './env.js';
+import type { SessionData } from './session.js';
 import {
   groupWorklogsBySprint,
-  sprintNamesFromField,
   type SprintGroup,
   type SprintWorklog,
+  sprintNamesFromField,
 } from './sprints.js';
+import { canWriteWorklogs, parseGrantedScopes, type WorklogPayload } from './worklogWrite.js';
 
 /** Fallback Jira Sprint field ID when `/rest/api/3/field` cannot be read. */
 const DEFAULT_SPRINT_FIELD = 'customfield_10020';
@@ -514,11 +514,42 @@ export async function buildSessionAfterOAuth(code: string): Promise<SessionData>
   return session;
 }
 
+function sanitizeProjectKey(project?: string): string {
+  if (!project) return '';
+  const trimmed = project.trim().toUpperCase();
+  return /^[A-Z][A-Z0-9_]{0,19}$/.test(trimmed) ? trimmed : '';
+}
+
+export type JiraProject = {
+  key: string;
+  name: string;
+};
+
+export async function fetchProjects(
+  session: SessionData,
+): Promise<{ projects: JiraProject[]; session: SessionData }> {
+  const { res, session: next } = await jiraFetch(
+    session,
+    '/project/search?maxResults=100&orderBy=name',
+  );
+  if (!res.ok) {
+    throw new Error(`Jira projects failed (${res.status}): ${await res.text()}`);
+  }
+  const data = (await res.json()) as {
+    values?: Array<{ key?: string; name?: string }>;
+  };
+  const projects: JiraProject[] = (data.values ?? [])
+    .filter((p): p is { key: string; name: string } => Boolean(p.key && p.name))
+    .map((p) => ({ key: p.key, name: p.name }));
+  return { projects, session: next };
+}
+
 export async function fetchWorklogsForRange(
   session: SessionData,
   from: string,
   to: string,
   timeZone: string,
+  project?: string,
 ): Promise<{
   from: string;
   to: string;
@@ -531,7 +562,9 @@ export async function fetchWorklogsForRange(
   assertDateRange(from, to);
   const startedAt = Date.now();
   const { fieldId: sprintField, session: afterField } = await resolveSprintField(session);
-  const jql = `worklogAuthor = currentUser() AND worklogDate >= "${from}" AND worklogDate <= "${to}" ORDER BY updated DESC`;
+  const safeProject = sanitizeProjectKey(project);
+  const projectClause = safeProject ? ` AND project = "${safeProject}"` : '';
+  const jql = `worklogAuthor = currentUser() AND worklogDate >= "${from}" AND worklogDate <= "${to}"${projectClause} ORDER BY updated DESC`;
   const { issues, session: afterSearch } = await searchIssues(afterField, jql, sprintField);
   const gate = new SessionGate(afterSearch);
 
@@ -575,8 +608,9 @@ export async function fetchSprintSummary(
   from: string,
   to: string,
   timeZone: string,
+  project?: string,
 ): Promise<{ from: string; to: string; sprints: SprintGroup[]; session: SessionData }> {
-  const result = await fetchWorklogsForRange(session, from, to, timeZone);
+  const result = await fetchWorklogsForRange(session, from, to, timeZone, project);
   const entries: SprintWorklog[] = [];
   for (const bucket of Object.values(result.days)) {
     for (const worklog of bucket.worklogs) {
@@ -634,10 +668,13 @@ export async function searchMyIssues(
   session: SessionData,
   query: string,
   scope: IssueScope = 'assigned',
+  project?: string,
 ): Promise<{ issues: IssueSummary[]; session: SessionData }> {
   const { fieldId: sprintField, session: afterField } = await resolveSprintField(session);
   const trimmed = query.trim().replace(/"/g, '');
+  const safeProject = sanitizeProjectKey(project);
   let jql = scopeJql(scope);
+  if (safeProject) jql += ` AND project = "${safeProject}"`;
   if (trimmed) {
     const escaped = trimmed.replace(/[\\^~!(){}[\]+-]/g, ' ');
     jql += ` AND (text ~ "${escaped}" OR key = "${escaped.toUpperCase()}")`;
@@ -707,10 +744,9 @@ function extractJiraError(text: string): string | null {
       errorMessages?: string[];
       errors?: Record<string, string>;
     };
-    const parts = [
-      ...(data.errorMessages ?? []),
-      ...Object.values(data.errors ?? {}),
-    ].filter(Boolean);
+    const parts = [...(data.errorMessages ?? []), ...Object.values(data.errors ?? {})].filter(
+      Boolean,
+    );
     return parts.length ? parts.join(' ') : null;
   } catch {
     return text.trim().slice(0, 300) || null;

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { isAppsScript, type Me } from '../api';
-import { CalendarIcon, IssuesIcon, SprintIcon } from './ui/icons';
+import { isAppsScript, type JiraProject, type Me } from '../api';
 import { ThemeToggle } from './ThemeToggle';
-import { UserMenu, type NavView } from './UserMenu';
+import { type NavView, UserMenu } from './UserMenu';
+import { CalendarIcon, IssuesIcon, SprintIcon } from './ui/icons';
 
 type Props = {
   me: Me | null;
@@ -10,9 +10,21 @@ type Props = {
   onLogout: () => void;
   onNavigate?: (view: NavView) => void;
   controls?: ReactNode;
+  projects?: JiraProject[];
+  selectedProject?: string;
+  onSelectProject?: (projectKey: string) => void;
 };
 
-export function Header({ me, activeView = 'calendar', onLogout, onNavigate, controls }: Props) {
+export function Header({
+  me,
+  activeView = 'calendar',
+  onLogout,
+  onNavigate,
+  controls,
+  projects = [],
+  selectedProject = '',
+  onSelectProject,
+}: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -61,6 +73,22 @@ export function Header({ me, activeView = 'calendar', onLogout, onNavigate, cont
       <div className="topbar-controls">{me ? controls : null}</div>
 
       <div className="user-meta">
+        {me && onSelectProject && projects.length > 0 ? (
+          <label className="topbar-space-wrap" aria-label="Jira space">
+            <select
+              className="topbar-space-select"
+              value={selectedProject}
+              onChange={(e) => onSelectProject(e.target.value)}
+            >
+              <option value="">All spaces</option>
+              {projects.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.key} · {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {me ? (
           <UserMenu me={me} activeView={activeView} onLogout={onLogout} onNavigate={onNavigate} />
         ) : (

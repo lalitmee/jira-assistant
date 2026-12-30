@@ -1,40 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { runViewTransition } from './lib/viewTransition';
-import { Header } from './components/Header';
-import { Footer } from './components/Footer';
-import { Legend } from './components/Legend';
-import { RangeBar } from './components/RangeBar';
-import { LayoutSwitcher } from './components/LayoutSwitcher';
-import { MonthView, WeekView, type MonthViewHandle, type WeekViewHandle } from './components/CalendarViews';
-import { DayDrawer } from './components/DayDrawer';
-import { LogWorkDialog, type LogWorkTarget } from './components/LogWorkDialog';
-import { IssuesPage } from './components/IssuesPage';
-import { SprintPage } from './components/SprintPage';
-import { SettingsPage } from './components/SettingsPage';
-import { Button } from './components/ui/Button';
-import { useSettings } from './SettingsContext';
-import { auditConfigFromSettings, resolveReducedMotion } from './settings';
-import { useAuth } from './hooks/useAuth';
-import { useCalendarNavigation } from './hooks/useCalendarNavigation';
-import { useWorklogs } from './hooks/useWorklogs';
 import {
   canGoNextMonth,
   deleteWorklog,
+  fetchProjects,
   getJiraAuthorizationUrl,
   isAppsScript,
+  type JiraProject,
   monthRange,
   toIsoDate,
   type WorklogEntry,
 } from './api';
 import {
+  MonthView,
+  type MonthViewHandle,
+  WeekView,
+  type WeekViewHandle,
+} from './components/CalendarViews';
+import {
+  type CalendarLayout,
   isRangeCoveredBySegments,
   shiftWeekWindow,
   visibleWeekBounds,
   weekContaining,
   weekWindowStartForFocus,
-  type CalendarLayout,
 } from './components/DayChip';
+import { DayDrawer } from './components/DayDrawer';
+import { Footer } from './components/Footer';
+import { Header } from './components/Header';
+import { IssuesPage } from './components/IssuesPage';
+import { LayoutSwitcher } from './components/LayoutSwitcher';
+import { Legend } from './components/Legend';
+import { LogWorkDialog, type LogWorkTarget } from './components/LogWorkDialog';
+import { RangeBar } from './components/RangeBar';
+import { SettingsPage } from './components/SettingsPage';
+import { SprintPage } from './components/SprintPage';
+import { Button } from './components/ui/Button';
+import { useAuth } from './hooks/useAuth';
+import { useCalendarNavigation } from './hooks/useCalendarNavigation';
+import { useWorklogs } from './hooks/useWorklogs';
+import { runViewTransition } from './lib/viewTransition';
 import { nextDateIso } from './lib/worklogForm';
+import { useSettings } from './SettingsContext';
+import { auditConfigFromSettings, resolveReducedMotion } from './settings';
 
 function ConnectToJira() {
   const hosted = isAppsScript();
@@ -45,15 +52,30 @@ function ConnectToJira() {
     if (!hosted) return;
     let active = true;
     getJiraAuthorizationUrl().then(
-      (url) => { if (active) setHref(url); },
-      (failure: Error) => { if (active) setError(failure.message); },
+      (url) => {
+        if (active) setHref(url);
+      },
+      (failure: Error) => {
+        if (active) setError(failure.message);
+      },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [hosted]);
 
-  if (error) return <p className="error" role="alert">{error}</p>;
+  if (error)
+    return (
+      <p className="error" role="alert">
+        {error}
+      </p>
+    );
   if (!href) return <Button disabled>Preparing Jira connection…</Button>;
-  return <Button as="a" href={href} target={hosted ? '_top' : undefined}>Connect to Jira</Button>;
+  return (
+    <Button as="a" href={href} target={hosted ? '_top' : undefined}>
+      Connect to Jira
+    </Button>
+  );
 }
 
 type AppView = 'calendar' | 'settings' | 'issues' | 'sprints';
@@ -79,13 +101,7 @@ export function App() {
   const weekViewRef = useRef<WeekViewHandle>(null);
 
   // 1. Session state hook
-  const {
-    me,
-    authChecked,
-    error: authError,
-    clearAuth,
-    handleLogout,
-  } = useAuth();
+  const { me, authChecked, error: authError, clearAuth, handleLogout } = useAuth();
 
   // 2. Navigation coordinates hook
   const {
@@ -102,6 +118,43 @@ export function App() {
   } = useCalendarNavigation(weekStart, weekWindowWeeks);
 
   // 3. Worklog cache manager hook
+  const [projects, setProjects] = useState<JiraProject[]>([]);
+  const [selectedProject, setSelectedProject] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('ja_selected_project') ?? '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleSelectProject = useCallback((projectKey: string) => {
+    setSelectedProject(projectKey);
+    try {
+      if (projectKey) window.localStorage.setItem('ja_selected_project', projectKey);
+      else window.localStorage.removeItem('ja_selected_project');
+    } catch {
+      // Ignore storage errors in sandboxed iframes.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!me) {
+      setProjects([]);
+      return;
+    }
+    let active = true;
+    fetchProjects()
+      .then((list) => {
+        if (active) setProjects(list);
+      })
+      .catch(() => {
+        // Non-blocking: header simply omits the space selector if projects cannot be loaded.
+      });
+    return () => {
+      active = false;
+    };
+  }, [me]);
+
   const {
     data,
     visibleFetching: calendarLoading,
@@ -130,6 +183,7 @@ export function App() {
     showFutureDays,
     authChecked,
     meExists: me !== null,
+    project: selectedProject,
     clearAuth,
   });
 
@@ -159,13 +213,13 @@ export function App() {
     [selected, refreshDay],
   );
 
-  const onLogout = async () => {
+  const onLogout = useCallback(async () => {
     await handleLogout();
     setData(null);
     setLoadedSegments([]);
     closeDay();
     setView('calendar');
-  };
+  }, [handleLogout, setData, setLoadedSegments, closeDay]);
 
   const focusWeek = useCallback(
     (windowStartIso: string) => {
@@ -194,7 +248,17 @@ export function App() {
         void prefetchRange(weekFrom, weekTo);
       }
     },
-    [from, to, weekStart, weekWindowWeeks, loadedSegments, prefetchRange, setFrom, setTo, setWeekFocusAnchor],
+    [
+      from,
+      to,
+      weekStart,
+      weekWindowWeeks,
+      loadedSegments,
+      prefetchRange,
+      setFrom,
+      setTo,
+      setWeekFocusAnchor,
+    ],
   );
 
   const changeLayout = (next: CalendarLayout) => {
@@ -375,13 +439,22 @@ export function App() {
   if (view === 'settings') {
     return (
       <div className="app-shell">
-        <Header me={me} activeView={view} onLogout={onLogoutClick} onNavigate={setView} />
+        <Header
+          me={me}
+          activeView={view}
+          onLogout={onLogoutClick}
+          onNavigate={setView}
+          projects={projects}
+          selectedProject={selectedProject}
+          onSelectProject={handleSelectProject}
+        />
         <main className="main main-settings main-wide">
           <SettingsPage />
         </main>
         <Footer me={me} onQuickLog={() => openQuickLog()} />
         <LogWorkDialog
           target={logTarget}
+          project={selectedProject}
           onClose={() => setLogTarget(null)}
           onSaved={refreshDay}
         />
@@ -392,17 +465,27 @@ export function App() {
   if (view === 'issues') {
     return (
       <div className="app-shell">
-        <Header me={me} activeView={view} onLogout={onLogoutClick} onNavigate={setView} />
+        <Header
+          me={me}
+          activeView={view}
+          onLogout={onLogoutClick}
+          onNavigate={setView}
+          projects={projects}
+          selectedProject={selectedProject}
+          onSelectProject={handleSelectProject}
+        />
         <main className="main main-settings main-wide">
           <IssuesPage
             siteUrl={me.siteUrl}
             canWrite={Boolean(me.canWrite)}
+            project={selectedProject}
             onLogWork={(issueKey, issueSummary) => openQuickLog(issueKey, issueSummary)}
           />
         </main>
         <Footer me={me} onQuickLog={() => openQuickLog()} />
         <LogWorkDialog
           target={logTarget}
+          project={selectedProject}
           onClose={() => setLogTarget(null)}
           onSaved={refreshDay}
         />
@@ -413,19 +496,29 @@ export function App() {
   if (view === 'sprints') {
     return (
       <div className="app-shell">
-        <Header me={me} activeView={view} onLogout={onLogoutClick} onNavigate={setView} />
+        <Header
+          me={me}
+          activeView={view}
+          onLogout={onLogoutClick}
+          onNavigate={setView}
+          projects={projects}
+          selectedProject={selectedProject}
+          onSelectProject={handleSelectProject}
+        />
         <main className="main main-settings main-wide">
           <SprintPage
             from={from}
             to={to}
             siteUrl={me.siteUrl}
             canWrite={Boolean(me.canWrite)}
+            project={selectedProject}
             onLogWork={(issueKey, issueSummary) => openQuickLog(issueKey, issueSummary)}
           />
         </main>
         <Footer me={me} onQuickLog={() => openQuickLog()} />
         <LogWorkDialog
           target={logTarget}
+          project={selectedProject}
           onClose={() => setLogTarget(null)}
           onSaved={refreshDay}
         />
@@ -440,6 +533,9 @@ export function App() {
         activeView={view}
         onLogout={onLogoutClick}
         onNavigate={setView}
+        projects={projects}
+        selectedProject={selectedProject}
+        onSelectProject={handleSelectProject}
         controls={
           layout === 'week' ? (
             <RangeBar
@@ -453,8 +549,12 @@ export function App() {
               weekFocus={weekFocusAnchor}
               weekStart={weekStart}
               weekWindowWeeks={weekWindowWeeks}
-              onPrevWeek={() => focusWeek(shiftWeekWindow(weekFocusAnchor, weekStart, -1, weekWindowWeeks))}
-              onNextWeek={() => focusWeek(shiftWeekWindow(weekFocusAnchor, weekStart, 1, weekWindowWeeks))}
+              onPrevWeek={() =>
+                focusWeek(shiftWeekWindow(weekFocusAnchor, weekStart, -1, weekWindowWeeks))
+              }
+              onNextWeek={() =>
+                focusWeek(shiftWeekWindow(weekFocusAnchor, weekStart, 1, weekWindowWeeks))
+              }
             />
           ) : (
             <RangeBar
@@ -570,6 +670,7 @@ export function App() {
 
       <LogWorkDialog
         target={logTarget}
+        project={selectedProject}
         onClose={() => setLogTarget(null)}
         onSaved={refreshDay}
       />

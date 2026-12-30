@@ -28,6 +28,7 @@ type SortBy = 'dueDate' | 'priority' | 'updated';
 interface IssuesPageProps {
   siteUrl: string;
   canWrite: boolean;
+  project?: string;
   onLogWork: (issueKey: string, issueSummary: string) => void;
 }
 
@@ -159,7 +160,7 @@ function IssuesShimmer() {
   );
 }
 
-export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
+export function IssuesPage({ siteUrl, canWrite, project = '', onLogWork }: IssuesPageProps) {
   const { settings } = useSettings();
   const hosted = isAppsScript();
   const [scope, setScope] = useState<IssueScope>('assigned');
@@ -195,7 +196,7 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
     setLoading(true);
     setError(null);
     const timer = window.setTimeout(() => {
-      searchIssues(query, scope)
+      searchIssues(query, scope, project)
         .then((res) => {
           if (!cancelled) {
             setIssues(res);
@@ -213,7 +214,7 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, scope]);
+  }, [query, scope, project]);
 
   const statusOptions = useMemo(() => {
     const set = new Set<string>();

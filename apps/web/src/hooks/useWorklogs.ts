@@ -1,33 +1,30 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  canGoNextMonth,
   fetchWorklogs,
   mergeWorklogsResponses,
   shiftMonthRange,
-  canGoNextMonth,
   type WorklogsResponse,
 } from '../api';
 import {
   addDaysIso,
-  isRangeCoveredBySegments,
-  mergeLoadedSegment,
-  visibleWeekBounds,
-  weekContaining,
-  earlierWeekPrefetchChunk,
-  laterWeekPrefetchChunk,
-  shouldPrefetchEarlierWeeks,
-  shouldPrefetchLaterWeeks,
+  type CalendarLayout,
   clampWeekWindowStart,
-  weeksOnWindow,
   defaultWeekRange,
   defaultWeekWindowStart,
-  type CalendarLayout,
+  earlierWeekPrefetchChunk,
+  isRangeCoveredBySegments,
   type LoadedSegment,
+  laterWeekPrefetchChunk,
+  mergeLoadedSegment,
+  shouldPrefetchEarlierWeeks,
+  shouldPrefetchLaterWeeks,
+  visibleWeekBounds,
+  weekContaining,
+  weeksOnWindow,
 } from '../components/DayChip';
-import type { WeekStart, WeekWindowWeeks, StartupRange } from '../settings';
-import {
-  rangeForLayout,
-  weekFocusForLayout,
-} from '../settings';
+import type { StartupRange, WeekStart, WeekWindowWeeks } from '../settings';
+import { rangeForLayout, weekFocusForLayout } from '../settings';
 
 type UseWorklogsProps = {
   from: string;
@@ -43,6 +40,7 @@ type UseWorklogsProps = {
   showFutureDays: boolean;
   authChecked: boolean;
   meExists: boolean;
+  project?: string;
   clearAuth: (msg: string) => void;
 };
 
@@ -60,6 +58,7 @@ export function useWorklogs({
   showFutureDays,
   authChecked,
   meExists,
+  project = '',
   clearAuth,
 }: UseWorklogsProps) {
   const [data, setData] = useState<WorklogsResponse | null>(null);
@@ -96,14 +95,16 @@ export function useWorklogs({
       const range = { from: rangeFrom, to: rangeTo };
       prefetchInFlight.current.set(key, range);
       setPendingRanges([...prefetchInFlight.current.values()]);
-      setFailedRanges((prev) => prev.filter((failure) =>
-        failure.from !== rangeFrom || failure.to !== rangeTo,
-      ));
+      setFailedRanges((prev) =>
+        prev.filter((failure) => failure.from !== rangeFrom || failure.to !== rangeTo),
+      );
 
       const generation = loadGenerationRef.current;
 
       try {
-        const result = await fetchWorklogs(rangeFrom, rangeTo);
+        const result = project
+          ? await fetchWorklogs(rangeFrom, rangeTo, project)
+          : await fetchWorklogs(rangeFrom, rangeTo);
         if (generation !== loadGenerationRef.current) return;
         recordLoadedRange(rangeFrom, rangeTo);
         mergeIntoCache(result);
@@ -125,51 +126,60 @@ export function useWorklogs({
         }
       }
     },
-    [mergeIntoCache, recordLoadedRange, clearAuth],
+    [mergeIntoCache, recordLoadedRange, clearAuth, project],
   );
 
-  const load = useCallback(async (rangeFrom: string, rangeTo: string) => {
-    const generation = ++loadGenerationRef.current;
-    prefetchInFlight.current.clear();
-    setPendingRanges([]);
-    setFailedRanges([]);
-    setLoading(true);
-    setError(null);
-    setFrom(rangeFrom);
-    setTo(rangeTo);
-    try {
-      const result = await fetchWorklogs(rangeFrom, rangeTo);
-      if (generation !== loadGenerationRef.current) return;
-      recordLoadedRange(rangeFrom, rangeTo);
-      mergeIntoCache(result);
-    } catch (err) {
-      if (generation !== loadGenerationRef.current) return;
-      const status = (err as { status?: number }).status;
-      if (status === 401) {
-        setData(null);
-        setLoadedSegments([]);
-        clearAuth('Session expired. Connect to Jira again.');
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to load worklogs');
+  const load = useCallback(
+    async (rangeFrom: string, rangeTo: string) => {
+      const generation = ++loadGenerationRef.current;
+      prefetchInFlight.current.clear();
+      setPendingRanges([]);
+      setFailedRanges([]);
+      setLoading(true);
+      setError(null);
+      setFrom(rangeFrom);
+      setTo(rangeTo);
+      try {
+        const result = project
+          ? await fetchWorklogs(rangeFrom, rangeTo, project)
+          : await fetchWorklogs(rangeFrom, rangeTo);
+        if (generation !== loadGenerationRef.current) return;
+        recordLoadedRange(rangeFrom, rangeTo);
+        mergeIntoCache(result);
+      } catch (err) {
+        if (generation !== loadGenerationRef.current) return;
+        const status = (err as { status?: number }).status;
+        if (status === 401) {
+          setData(null);
+          setLoadedSegments([]);
+          clearAuth('Session expired. Connect to Jira again.');
+        } else {
+          setError(err instanceof Error ? err.message : 'Failed to load worklogs');
+        }
+      } finally {
+        if (generation === loadGenerationRef.current) {
+          setLoading(false);
+        }
       }
-    } finally {
-      if (generation === loadGenerationRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [setFrom, setTo, clearAuth]);
+    },
+    [setFrom, setTo, clearAuth, project, mergeIntoCache, recordLoadedRange],
+  );
+
+  const prevProjectRef = useRef(project);
+  useEffect(() => {
+    if (prevProjectRef.current === project) return;
+    prevProjectRef.current = project;
+    if (!hasInitializedRef.current || !meExists) return;
+    setData(null);
+    setLoadedSegments([]);
+    void load(from, to);
+  }, [project, meExists, from, to, load]);
 
   // Initial load effect
   useEffect(() => {
     if (!authChecked || !meExists || hasInitializedRef.current) return;
     hasInitializedRef.current = true;
-    const range = rangeForLayout(
-      layout,
-      startupRange,
-      weekStart,
-      weekWindowWeeks,
-      showFutureDays,
-    );
+    const range = rangeForLayout(layout, startupRange, weekStart, weekWindowWeeks, showFutureDays);
     const windowStart = weekFocusForLayout(weekStart, weekWindowWeeks);
     if (layout === 'week') {
       setWeekFocusAnchor(windowStart);
@@ -257,7 +267,16 @@ export function useWorklogs({
 
       void load(newFrom, newTo);
     },
-    [weekFocus, weekStart, weekWindowWeeks, load, prefetchRange, setFrom, setTo, setWeekFocusAnchor],
+    [
+      weekFocus,
+      weekStart,
+      weekWindowWeeks,
+      load,
+      prefetchRange,
+      setFrom,
+      setTo,
+      setWeekFocusAnchor,
+    ],
   );
 
   const resetToTodayView = useCallback(
@@ -283,7 +302,17 @@ export function useWorklogs({
       }
       void load(range.from, range.to);
     },
-    [load, prefetchRange, setFrom, setTo, weekStart, weekWindowWeeks, startupRange, showFutureDays, setWeekFocusAnchor],
+    [
+      load,
+      prefetchRange,
+      setFrom,
+      setTo,
+      weekStart,
+      weekWindowWeeks,
+      startupRange,
+      showFutureDays,
+      setWeekFocusAnchor,
+    ],
   );
 
   // Sync settings/layout changes for week view
@@ -315,12 +344,7 @@ export function useWorklogs({
     const chunk = earlierWeekPrefetchChunk(loadedFrom, weekStart);
     if (!chunk) return;
 
-    const approachingEdge = shouldPrefetchEarlierWeeks(
-      weekFocus,
-      loadedFrom,
-      data.to,
-      weekStart,
-    );
+    const approachingEdge = shouldPrefetchEarlierWeeks(weekFocus, loadedFrom, data.to, weekStart);
     const focusBeforeLoaded = weekFocus < loadedWeekStart;
     if (!approachingEdge && !focusBeforeLoaded) return;
 
@@ -361,25 +385,27 @@ export function useWorklogs({
       }
       return sum;
     }
-    const dates = weeksOnWindow(weekFocus, weekStart, weekWindowWeeks).flatMap((sun) =>
-      weekContaining(sun, weekStart).dates,
+    const dates = weeksOnWindow(weekFocus, weekStart, weekWindowWeeks).flatMap(
+      (sun) => weekContaining(sun, weekStart).dates,
     );
     return dates.reduce((sum, iso) => sum + (data.days[iso]?.totalSeconds ?? 0), 0);
   }, [data, layout, from, to, weekFocus, weekStart, weekWindowWeeks]);
 
-  const visibleRange = layout === 'week'
-    ? visibleWeekBounds(weekFocus, weekStart, weekWindowWeeks)
-    : { from, to };
+  const visibleRange =
+    layout === 'week' ? visibleWeekBounds(weekFocus, weekStart, weekWindowWeeks) : { from, to };
   const visibleRangeLoaded = isRangeCoveredBySegments(
-    loadedSegments, visibleRange.from, visibleRange.to,
+    loadedSegments,
+    visibleRange.from,
+    visibleRange.to,
   );
   const overlapsVisibleRange = (range: LoadedSegment) =>
     range.from <= visibleRange.to && range.to >= visibleRange.from;
-  const visibleFetching = loading ||
-    (!visibleRangeLoaded && pendingRanges.some(overlapsVisibleRange));
-  const visiblePrefetchError = !visibleFetching && !visibleRangeLoaded
-    ? failedRanges.find(overlapsVisibleRange)?.message
-    : undefined;
+  const visibleFetching =
+    loading || (!visibleRangeLoaded && pendingRanges.some(overlapsVisibleRange));
+  const visiblePrefetchError =
+    !visibleFetching && !visibleRangeLoaded
+      ? failedRanges.find(overlapsVisibleRange)?.message
+      : undefined;
 
   return {
     data,

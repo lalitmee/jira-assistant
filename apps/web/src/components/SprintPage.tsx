@@ -26,6 +26,7 @@ interface SprintPageProps {
   to: string;
   siteUrl: string;
   canWrite: boolean;
+  project?: string;
   onLogWork: (issueKey: string, summary: string) => void;
 }
 
@@ -111,7 +112,14 @@ function SprintShimmer() {
   );
 }
 
-export function SprintPage({ from, to, siteUrl, canWrite, onLogWork }: SprintPageProps) {
+export function SprintPage({
+  from,
+  to,
+  siteUrl,
+  canWrite,
+  project = '',
+  onLogWork,
+}: SprintPageProps) {
   const { settings } = useSettings();
   const [sprints, setSprints] = useState<SprintGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +133,7 @@ export function SprintPage({ from, to, siteUrl, canWrite, onLogWork }: SprintPag
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchSprintSummary(from, to)
+    fetchSprintSummary(from, to, project)
       .then((res) => {
         if (!cancelled) {
           setSprints(res);
@@ -143,7 +151,7 @@ export function SprintPage({ from, to, siteUrl, canWrite, onLogWork }: SprintPag
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, project]);
 
   const flatRows = useMemo<FlatIssueRow[]>(() => {
     const rows: FlatIssueRow[] = [];

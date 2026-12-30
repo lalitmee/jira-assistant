@@ -97,6 +97,7 @@ type ScriptMethod =
   | 'jiraLogout'
   | 'jiraAuthorize'
   | 'jiraWorklogs'
+  | 'jiraProjects'
   | 'jiraAddWorklog'
   | 'jiraUpdateWorklog'
   | 'jiraDeleteWorklog'
@@ -221,11 +222,7 @@ export function monthAnchor(fromIso: string): string {
 /** Month anchors for a three-page window: previous, focus, next. */
 export function monthWindowPages(focusAnchorIso: string): string[] {
   const anchor = monthAnchor(focusAnchorIso);
-  return [
-    shiftMonthRange(anchor, -1).from,
-    anchor,
-    shiftMonthRange(anchor, 1).from,
-  ];
+  return [shiftMonthRange(anchor, -1).from, anchor, shiftMonthRange(anchor, 1).from];
 }
 
 /** Signed month count from `fromAnchorIso` to `toAnchorIso`. */
@@ -352,16 +349,40 @@ export function mergeWorklogsResponses(responses: WorklogsResponse[]): WorklogsR
   return { from, to, totalSeconds, days };
 }
 
-async function fetchWorklogsSingle(from: string, to: string): Promise<WorklogsResponse> {
+export type JiraProject = {
+  key: string;
+  name: string;
+};
+
+export async function fetchProjects(): Promise<JiraProject[]> {
+  if (isAppsScript()) {
+    const result = await scriptCall<{ projects: JiraProject[] } | ScriptFailure>('jiraProjects');
+    return unwrapScriptResult(result).projects;
+  }
+  const res = await fetch('/api/projects', { credentials: 'include' });
+  const data = await parseJson<{ projects: JiraProject[] }>(res);
+  return data.projects;
+}
+
+async function fetchWorklogsSingle(
+  from: string,
+  to: string,
+  project = '',
+): Promise<WorklogsResponse> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (isAppsScript()) {
     const result = await scriptCall<WorklogsResponse | { status: number; error: string }>(
-      'jiraWorklogs', from, to, tz,
+      'jiraWorklogs',
+      from,
+      to,
+      tz,
+      project,
     );
     if ('error' in result) throw Object.assign(new Error(result.error), { status: result.status });
     return result;
   }
   const params = new URLSearchParams({ from, to, tz });
+  if (project) params.set('project', project);
   const res = await fetch(`/api/worklogs?${params}`, {
     credentials: 'include',
     headers: { 'X-Timezone': tz },
@@ -384,16 +405,19 @@ function unwrapScriptResult<T>(result: T | ScriptFailure): T {
 export async function searchIssues(
   query: string,
   scope: IssueScope = 'assigned',
+  project = '',
 ): Promise<IssueSummary[]> {
   if (isAppsScript()) {
     const result = await scriptCall<{ issues: IssueSummary[] } | ScriptFailure>(
       'jiraSearchIssues',
       query,
       scope,
+      project,
     );
     return unwrapScriptResult(result).issues;
   }
   const params = new URLSearchParams({ q: query, scope });
+  if (project) params.set('project', project);
   const res = await fetch(`/api/issues?${params}`, { credentials: 'include' });
   const data = await parseJson<{ issues: IssueSummary[] }>(res);
   return data.issues;
@@ -458,7 +482,11 @@ export async function deleteWorklog(issueKey: string, worklogId: string): Promis
   await parseJson<{ ok: boolean }>(res);
 }
 
-export async function fetchSprintSummary(from: string, to: string): Promise<SprintGroup[]> {
+export async function fetchSprintSummary(
+  from: string,
+  to: string,
+  project = '',
+): Promise<SprintGroup[]> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (isAppsScript()) {
     const result = await scriptCall<{ sprints: SprintGroup[] } | ScriptFailure>(
@@ -466,10 +494,12 @@ export async function fetchSprintSummary(from: string, to: string): Promise<Spri
       from,
       to,
       tz,
+      project,
     );
     return unwrapScriptResult(result).sprints;
   }
   const params = new URLSearchParams({ from, to, tz });
+  if (project) params.set('project', project);
   const res = await fetch(`/api/sprints?${params}`, {
     credentials: 'include',
     headers: { 'X-Timezone': tz },
@@ -478,11 +508,15 @@ export async function fetchSprintSummary(from: string, to: string): Promise<Spri
   return data.sprints;
 }
 
-export async function fetchWorklogs(from: string, to: string): Promise<WorklogsResponse> {
+export async function fetchWorklogs(
+  from: string,
+  to: string,
+  project = '',
+): Promise<WorklogsResponse> {
   const chunks = splitDateRange(from, to);
-  if (chunks.length === 1) return fetchWorklogsSingle(chunks[0].from, chunks[0].to);
+  if (chunks.length === 1) return fetchWorklogsSingle(chunks[0].from, chunks[0].to, project);
   const results = await Promise.all(
-    chunks.map((chunk) => fetchWorklogsSingle(chunk.from, chunk.to)),
+    chunks.map((chunk) => fetchWorklogsSingle(chunk.from, chunk.to, project)),
   );
   return mergeWorklogsResponses(results);
 }
