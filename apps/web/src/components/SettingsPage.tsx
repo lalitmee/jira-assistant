@@ -2,6 +2,8 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import { useSettings } from '../SettingsContext';
 import {
+  ACCENT_COLOR_OPTIONS,
+  type AccentColor,
   AUDIT_HOURS_MAX,
   AUDIT_HOURS_MIN,
   CALENDAR_SPACING_OPTIONS,
@@ -18,21 +20,27 @@ import {
   type ReducedMotion,
   STARTUP_RANGE_OPTIONS,
   type StartupRange,
+  THEME_PREFERENCE_OPTIONS,
   TIME_FORMAT_OPTIONS,
   type TimeFormat,
   type WeekStart,
 } from '../settings';
 import styles from './SettingsPage.module.css';
-import { ThemePreferenceControl } from './ThemePillToggle';
 import { Button } from './ui/Button';
 import {
   AuditIcon,
   CalendarIcon,
+  CheckCircleIcon,
   DisplayIcon,
   DrawerIcon,
+  MonitorIcon,
+  MoonIcon,
+  MotionIcon,
   NavigationIcon,
   PaletteIcon,
+  ReduceMotionIcon,
   ResetIcon,
+  SunIcon,
 } from './ui/icons';
 import { NumberField } from './ui/NumberField';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -103,6 +111,30 @@ const WEEK_WINDOW_SEGMENT_OPTIONS = [
   { value: '1', label: '1 week' },
   { value: '2', label: '2 weeks' },
 ] as const;
+
+const THEME_ICON_OPTIONS = THEME_PREFERENCE_OPTIONS.map((option) => ({
+  ...option,
+  icon:
+    option.value === 'system' ? (
+      <MonitorIcon width={14} height={14} />
+    ) : option.value === 'light' ? (
+      <SunIcon width={14} height={14} />
+    ) : (
+      <MoonIcon width={14} height={14} />
+    ),
+}));
+
+const MOTION_ICON_OPTIONS = REDUCED_MOTION_OPTIONS.map((option) => ({
+  ...option,
+  icon:
+    option.value === 'system' ? (
+      <MonitorIcon width={14} height={14} />
+    ) : option.value === 'reduce' ? (
+      <ReduceMotionIcon width={14} height={14} />
+    ) : (
+      <MotionIcon width={14} height={14} />
+    ),
+}));
 
 export function SettingsPage() {
   const { settings, updateSettings, resetToDefaults } = useSettings();
@@ -433,8 +465,47 @@ export function SettingsPage() {
 
               {activeSection === 'appearance' && (
                 <SettingsSection title="Appearance">
-                  <SettingsRow label="Theme">
-                    <ThemePreferenceControl />
+                  <SettingsRow
+                    label="Theme"
+                    description="Color scheme for the whole workspace. System follows your OS preference."
+                  >
+                    <SegmentedControl
+                      value={settings.theme}
+                      options={THEME_ICON_OPTIONS}
+                      aria-label="Theme"
+                      size="sm"
+                      onChange={(theme) => updateSettings({ theme })}
+                    />
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Accent color"
+                    description="Highlights, links, active states, and primary buttons."
+                  >
+                    <div className={styles.accentSwatches}>
+                      {ACCENT_COLOR_OPTIONS.map((option) => {
+                        const isActive = settings.accent === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            className={`${styles.accentSwatch} ${isActive ? styles.accentSwatchActive : ''}`}
+                            style={{ background: option.swatch }}
+                            aria-label={option.label}
+                            aria-pressed={isActive}
+                            title={option.label}
+                            onClick={() => updateSettings({ accent: option.value as AccentColor })}
+                          >
+                            {isActive ? (
+                              <CheckCircleIcon
+                                width={14}
+                                height={14}
+                                className={styles.accentCheck}
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </SettingsRow>
                   <SettingsRow
                     label="Reduced motion"
@@ -442,7 +513,7 @@ export function SettingsPage() {
                   >
                     <SegmentedControl
                       value={settings.reducedMotion}
-                      options={REDUCED_MOTION_OPTIONS}
+                      options={MOTION_ICON_OPTIONS}
                       aria-label="Reduced motion"
                       size="sm"
                       onChange={(reducedMotion: ReducedMotion) => updateSettings({ reducedMotion })}

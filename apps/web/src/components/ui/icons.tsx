@@ -286,3 +286,94 @@ export function DeleteIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function SunIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0 2.5a1 1 0 0 1 1 1V22a1 1 0 0 1-2 0v-1.5a1 1 0 0 1 1-1zm0-17a1 1 0 0 1 1 1V5a1 1 0 0 1-2 0V3.5a1 1 0 0 1 1-1zM3.5 11H5a1 1 0 0 1 0 2H3.5a1 1 0 0 1 0-2zm15.5 0h1.5a1 1 0 0 1 0 2H19a1 1 0 0 1 0-2zM5.6 4.2a1 1 0 0 1 1.4 0l1 1a1 1 0 0 1-1.4 1.4l-1-1a1 1 0 0 1 0-1.4zm11.4 11.4a1 1 0 0 1 1.4 0l1 1a1 1 0 0 1-1.4 1.4l-1-1a1 1 0 0 1 0-1.4zM17 4.2a1 1 0 0 1 1.4 1.4l-1 1A1 1 0 0 1 16 5.2l1-1zM5.6 15.6a1 1 0 0 1 1.4 1.4l-1 1a1 1 0 0 1-1.4-1.4l1-1z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M12.3 2.3a1 1 0 0 1 .2 1.1 8 8 0 0 0 10.1 10.1 1 1 0 0 1 1.3 1.3A10 10 0 1 1 11.2 2a1 1 0 0 1 1.1.3z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function MonitorIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M21 3H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7v2H7a1 1 0 0 0 0 2h10a1 1 0 0 0 0-2h-3v-2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H3V5h18v11z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function MotionIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M4 18a1 1 0 0 1-.9-1.45l4.2-8a1 1 0 0 1 1.75.02L11.4 13l1.2-2.1a1 1 0 0 1 1.74 0l4.5 8A1 1 0 0 1 18 20H4z"
+        fill="currentColor"
+      />
+      <circle cx="17.5" cy="6.5" r="2.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function ReduceMotionIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M3 8.5h12a1 1 0 0 1 0 2H3a1 1 0 0 1 0-2zm0 5h8a1 1 0 0 1 0 2H3a1 1 0 0 1 0-2z"
+        fill="currentColor"
+      />
+      <path
+        d="M18.3 4.3a1 1 0 0 1 1.4 0l1 1a1 1 0 0 1 0 1.4l-1 1a1 1 0 0 1-1.4-1.4l.3-.3-.3-.3a1 1 0 0 1 0-1.4z"
+        fill="currentColor"
+      />
+      <circle cx="19.5" cy="18.5" r="2.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function AccentIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a5 5 0 0 0 5-5c0-4.8-4.5-8.7-10-8.7zm-5.5 11a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3.5 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function MinusIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path d="M5 11h14a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M11 5a1 1 0 0 1 2 0v6h6a1 1 0 0 1 0 2h-6v6a1 1 0 0 1-2 0v-6H5a1 1 0 0 1 0-2h6V5z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}

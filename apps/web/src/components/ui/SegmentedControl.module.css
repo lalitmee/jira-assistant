@@ -2,11 +2,13 @@
   position: relative;
   display: inline-flex;
   align-items: stretch;
+  margin: 0;
   padding: 3px;
   border-radius: var(--pill-radius);
   background: var(--bg);
   border: 1px solid var(--border);
   gap: 0;
+  min-width: 0;
 }
 
 .thumb {
@@ -24,6 +26,10 @@
 .option {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-width: 4.5rem;
   height: 32px;
   padding: 0 14px;
@@ -37,6 +43,18 @@
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.15s ease;
+}
+
+.optionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  opacity: 0.85;
+}
+
+.option.isActive .optionIcon {
+  opacity: 1;
 }
 
 .option:hover:not(:disabled) {

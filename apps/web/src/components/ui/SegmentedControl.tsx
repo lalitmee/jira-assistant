@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import styles from './SegmentedControl.module.css';
 
 export type SegmentOption<T extends string> = {
   value: T;
   label: string;
+  icon?: ReactNode;
 };
 
 type Props<T extends string> = {
@@ -23,7 +24,7 @@ export function SegmentedControl<T extends string>({
   size = 'md',
   'aria-label': ariaLabel,
 }: Props<T>) {
-  const groupRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLFieldSetElement>(null);
   const [thumbStyle, setThumbStyle] = useState<{ width: number; transform: string }>({
     width: 0,
     transform: 'translateX(0)',
@@ -42,10 +43,9 @@ export function SegmentedControl<T extends string>({
   }, [value, options]);
 
   return (
-    <div
+    <fieldset
       ref={groupRef}
       className={`${styles.segmented}${size === 'sm' ? ` ${styles.sm}` : ''}`}
-      role="group"
       aria-label={ariaLabel}
     >
       <span
@@ -62,9 +62,10 @@ export function SegmentedControl<T extends string>({
           disabled={disabled}
           onClick={() => onChange(opt.value)}
         >
-          {opt.label}
+          {opt.icon ? <span className={styles.optionIcon}>{opt.icon}</span> : null}
+          <span>{opt.label}</span>
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }

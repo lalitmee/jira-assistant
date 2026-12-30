@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hoursStatus } from './components/DayChip';
 import { formatDuration } from './api';
+import { hoursStatus } from './components/DayChip';
 import {
   auditConfigFromSettings,
   clampAuditHours,
@@ -8,6 +8,7 @@ import {
   formatAuditBandLabel,
   formatOverAuditLabel,
   formatUnderAuditLabel,
+  parseAccentColor,
   rangeForLayout,
   rangeForStartup,
   resolveReducedMotion,
@@ -44,6 +45,14 @@ describe('settings v3 helpers', () => {
   it('resolves reduced motion preference', () => {
     expect(resolveReducedMotion('reduce')).toBe(true);
     expect(resolveReducedMotion('no-preference')).toBe(false);
+  });
+
+  it('parses accent colors and falls back for unknown values', () => {
+    expect(parseAccentColor('violet')).toBe('violet');
+    expect(parseAccentColor('teal')).toBe('teal');
+    expect(parseAccentColor('chartreuse')).toBeNull();
+    expect(parseAccentColor(undefined)).toBeNull();
+    expect(DEFAULT_SETTINGS.accent).toBe('blue');
   });
 
   it('uses current week range for week layout regardless of startup range', () => {

@@ -1,12 +1,7 @@
+import { type DurationFormat, defaultRange, monthRange, toIsoDate } from './api';
 import type { CalendarLayout } from './components/DayChip';
-import {
-  defaultWeekRange,
-  defaultWeekWindowStart,
-  parseLocal,
-} from './lib/calendarDates';
-import { defaultRange, monthRange, toIsoDate, type DurationFormat } from './api';
-import { THEME_CHANGE_EVENT, type ResolvedTheme, type ThemePreference } from './theme';
-
+import { defaultWeekRange, defaultWeekWindowStart, parseLocal } from './lib/calendarDates';
+import { type ResolvedTheme, THEME_CHANGE_EVENT, type ThemePreference } from './theme';
 export type CalendarSpacing = 'tight' | 'normal' | 'relaxed';
 export type WeekStart = 'sunday' | 'monday';
 export type WeekWindowWeeks = 1 | 2;
@@ -18,6 +13,7 @@ export type StartupRange = 'month-to-date' | 'current-week' | 'full-month';
 export type DefaultLayout = 'remember' | 'week' | 'month';
 export type ReducedMotion = 'system' | 'reduce' | 'no-preference';
 export type IssueLinkTarget = 'new-tab' | 'same-tab';
+export type AccentColor = 'blue' | 'violet' | 'teal' | 'amber' | 'rose' | 'green';
 
 export type AuditConfig = {
   minHours: number;
@@ -50,6 +46,7 @@ export type Settings = {
   auditWeekends: boolean;
   theme: ThemePreference;
   reducedMotion: ReducedMotion;
+  accent: AccentColor;
   layout: CalendarLayout;
 };
 
@@ -87,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   auditWeekends: false,
   theme: 'system',
   reducedMotion: 'system',
+  accent: 'blue',
   layout: 'month',
 };
 
@@ -135,6 +133,62 @@ export const THEME_PREFERENCE_OPTIONS: Array<{ value: ThemePreference; label: st
   { value: 'dark', label: 'Dark' },
 ];
 
+type AccentTokens = {
+  blue: string;
+  blueHover: string;
+  blueSoft: string;
+  onBlue: string;
+};
+
+export const ACCENT_COLORS: Record<
+  AccentColor,
+  { label: string; light: AccentTokens; dark: AccentTokens }
+> = {
+  blue: {
+    label: 'Blue',
+    light: { blue: '#1a73e8', blueHover: '#1765cc', blueSoft: '#e8f0fe', onBlue: '#ffffff' },
+    dark: { blue: '#8ab4f8', blueHover: '#aecbfa', blueSoft: '#174ea6', onBlue: '#171717' },
+  },
+  violet: {
+    label: 'Violet',
+    light: { blue: '#7c4dff', blueHover: '#6a3fe0', blueSoft: '#f0ebff', onBlue: '#ffffff' },
+    dark: { blue: '#b8a1ff', blueHover: '#cbb8ff', blueSoft: '#3a2a75', onBlue: '#171717' },
+  },
+  teal: {
+    label: 'Teal',
+    light: { blue: '#00796b', blueHover: '#00695c', blueSoft: '#e0f2f1', onBlue: '#ffffff' },
+    dark: { blue: '#5fd3c4', blueHover: '#86e0d4', blueSoft: '#0d4740', onBlue: '#171717' },
+  },
+  amber: {
+    label: 'Amber',
+    light: { blue: '#b26a00', blueHover: '#955900', blueSoft: '#fff4e0', onBlue: '#ffffff' },
+    dark: { blue: '#f5c06b', blueHover: '#f8d094', blueSoft: '#4d3400', onBlue: '#171717' },
+  },
+  rose: {
+    label: 'Rose',
+    light: { blue: '#c2185b', blueHover: '#a81350', blueSoft: '#fdeaf1', onBlue: '#ffffff' },
+    dark: { blue: '#ff9dbd', blueHover: '#ffb8d0', blueSoft: '#5c1330', onBlue: '#171717' },
+  },
+  green: {
+    label: 'Green',
+    light: { blue: '#1e8e3e', blueHover: '#188038', blueSoft: '#e6f4ea', onBlue: '#ffffff' },
+    dark: { blue: '#81c995', blueHover: '#a5dab5', blueSoft: '#0d652d', onBlue: '#171717' },
+  },
+};
+
+export const ACCENT_COLOR_OPTIONS: Array<{ value: AccentColor; label: string; swatch: string }> = (
+  Object.keys(ACCENT_COLORS) as AccentColor[]
+).map((value) => ({
+  value,
+  label: ACCENT_COLORS[value].label,
+  swatch: ACCENT_COLORS[value].light.blue,
+}));
+
+export function parseAccentColor(value: unknown): AccentColor | null {
+  if (typeof value !== 'string') return null;
+  return value in ACCENT_COLORS ? (value as AccentColor) : null;
+}
+
 function readLegacyTheme(): ThemePreference | null {
   try {
     const v = localStorage.getItem(LEGACY_THEME_KEY);
@@ -178,13 +232,18 @@ export function resolveReducedMotion(preference: ReducedMotion): boolean {
   return systemPrefersReducedMotion();
 }
 
-export function clampAuditHours(minHours: number, maxHours: number): { minHours: number; maxHours: number } {
+export function clampAuditHours(
+  minHours: number,
+  maxHours: number,
+): { minHours: number; maxHours: number } {
   const min = Math.min(AUDIT_HOURS_MAX, Math.max(AUDIT_HOURS_MIN, Math.round(minHours)));
   const max = Math.min(AUDIT_HOURS_MAX, Math.max(AUDIT_HOURS_MIN, Math.round(maxHours)));
   return min <= max ? { minHours: min, maxHours: max } : { minHours: max, maxHours: min };
 }
 
-export function auditConfigFromSettings(settings: Pick<Settings, 'auditMinHours' | 'auditMaxHours' | 'auditWeekends'>): AuditConfig {
+export function auditConfigFromSettings(
+  settings: Pick<Settings, 'auditMinHours' | 'auditMaxHours' | 'auditWeekends'>,
+): AuditConfig {
   const { minHours, maxHours } = clampAuditHours(settings.auditMinHours, settings.auditMaxHours);
   return { minHours, maxHours, auditWeekends: settings.auditWeekends };
 }
@@ -239,10 +298,7 @@ export function rangeForLayout(
   return rangeForStartup(monthStartup, weekStart, weekWindowWeeks, showFutureDays);
 }
 
-export function weekFocusForLayout(
-  weekStart: WeekStart,
-  weekWindowWeeks: WeekWindowWeeks,
-): string {
+export function weekFocusForLayout(weekStart: WeekStart, weekWindowWeeks: WeekWindowWeeks): string {
   return defaultWeekWindowStart(weekStart, weekWindowWeeks);
 }
 
@@ -276,11 +332,18 @@ type SharedV2Fields = Omit<
   | 'auditMaxHours'
   | 'auditWeekends'
   | 'reducedMotion'
+  | 'accent'
 >;
 
 function sharedFieldsV2(o: Record<string, unknown>): SharedV2Fields | null {
   const theme: ThemePreference | null =
-    o.theme === 'dark' ? 'dark' : o.theme === 'light' ? 'light' : o.theme === 'system' ? 'system' : null;
+    o.theme === 'dark'
+      ? 'dark'
+      : o.theme === 'light'
+        ? 'light'
+        : o.theme === 'system'
+          ? 'system'
+          : null;
   const layout: CalendarLayout | null =
     o.layout === 'week' ? 'week' : o.layout === 'month' ? 'month' : null;
   const weekStart: WeekStart | null =
@@ -336,7 +399,9 @@ function parseSettingsV3(raw: unknown): Settings | null {
   const durationFormat: DurationFormat | null =
     o.durationFormat === 'decimal' ? 'decimal' : o.durationFormat === 'hm' ? 'hm' : null;
   const startupRange: StartupRange | null =
-    o.startupRange === 'current-week' || o.startupRange === 'full-month' || o.startupRange === 'month-to-date'
+    o.startupRange === 'current-week' ||
+    o.startupRange === 'full-month' ||
+    o.startupRange === 'month-to-date'
       ? o.startupRange
       : null;
   const defaultLayout: DefaultLayout | null =
@@ -344,13 +409,16 @@ function parseSettingsV3(raw: unknown): Settings | null {
       ? o.defaultLayout
       : null;
   const reducedMotion: ReducedMotion | null =
-    o.reducedMotion === 'reduce' || o.reducedMotion === 'no-preference' || o.reducedMotion === 'system'
+    o.reducedMotion === 'reduce' ||
+    o.reducedMotion === 'no-preference' ||
+    o.reducedMotion === 'system'
       ? o.reducedMotion
       : null;
   const issueLinkTarget: IssueLinkTarget | null =
     o.issueLinkTarget === 'same-tab' || o.issueLinkTarget === 'new-tab' ? o.issueLinkTarget : null;
 
-  if (!durationFormat || !startupRange || !defaultLayout || !reducedMotion || !issueLinkTarget) return null;
+  if (!durationFormat || !startupRange || !defaultLayout || !reducedMotion || !issueLinkTarget)
+    return null;
 
   const audit = clampAuditHours(Number(o.auditMinHours), Number(o.auditMaxHours));
 
@@ -369,6 +437,7 @@ function parseSettingsV3(raw: unknown): Settings | null {
     auditMaxHours: audit.maxHours,
     auditWeekends: o.auditWeekends === true,
     reducedMotion,
+    accent: parseAccentColor(o.accent) ?? DEFAULT_SETTINGS.accent,
     ...shared,
   });
 }
@@ -397,6 +466,7 @@ function migrateSettingsV2(raw: unknown): Settings | null {
     auditMaxHours: 8,
     auditWeekends: false,
     reducedMotion: 'system',
+    accent: 'blue',
     ...shared,
   });
 }
@@ -426,6 +496,7 @@ function migrateSettingsV1(raw: unknown): Settings | null {
     auditMaxHours: 8,
     auditWeekends: false,
     reducedMotion: 'system',
+    accent: 'blue',
     ...shared,
   });
 }
@@ -471,6 +542,15 @@ export function saveSettings(settings: Settings): void {
   }
 }
 
+function applyAccentTokens(settings: Settings, resolvedTheme: ResolvedTheme): void {
+  const tokens = ACCENT_COLORS[settings.accent][resolvedTheme === 'dark' ? 'dark' : 'light'];
+  const root = document.documentElement.style;
+  root.setProperty('--blue', tokens.blue);
+  root.setProperty('--blue-hover', tokens.blueHover);
+  root.setProperty('--blue-soft', tokens.blueSoft);
+  root.setProperty('--on-blue', tokens.onBlue);
+}
+
 export function applySettings(settings: Settings): void {
   const resolvedTheme = resolveTheme(settings.theme);
   const reducedMotion = resolveReducedMotion(settings.reducedMotion);
@@ -483,6 +563,7 @@ export function applySettings(settings: Settings): void {
   document.documentElement.setAttribute('data-calendar-spacing', settings.calendarSpacing);
   document.documentElement.setAttribute('data-week-start', settings.weekStart);
   document.documentElement.setAttribute('data-reduced-motion', reducedMotion ? 'true' : 'false');
+  applyAccentTokens(settings, resolvedTheme);
   saveSettings(settings);
   window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: resolvedTheme }));
   window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: settings }));
@@ -490,9 +571,7 @@ export function applySettings(settings: Settings): void {
 
 export function resetSettings(currentLayout: CalendarLayout): Settings {
   const layout =
-    DEFAULT_SETTINGS.defaultLayout === 'remember'
-      ? currentLayout
-      : DEFAULT_SETTINGS.defaultLayout;
+    DEFAULT_SETTINGS.defaultLayout === 'remember' ? currentLayout : DEFAULT_SETTINGS.defaultLayout;
 
   return applyDefaultLayout({
     ...DEFAULT_SETTINGS,
