@@ -341,7 +341,7 @@ async function searchIssues(
     const body: Record<string, unknown> = {
       jql,
       maxResults: 100,
-      fields: ['summary', 'worklog', 'assignee', 'status', DEV_EST_FIELD, sprintField],
+      fields: ['summary', 'worklog', 'assignee', 'status', 'issuetype', DEV_EST_FIELD, sprintField],
     };
     if (nextPageToken) body.nextPageToken = nextPageToken;
 
@@ -384,7 +384,7 @@ async function searchIssuesClassic(
   for (;;) {
     const { res, session: next } = await jiraFetch(
       current,
-      `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=summary,worklog,assignee,status,${DEV_EST_FIELD},${sprintField}`,
+      `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=summary,worklog,assignee,status,issuetype,${DEV_EST_FIELD},${sprintField}`,
     );
     current = next;
     if (!res.ok) {
@@ -610,7 +610,10 @@ export async function fetchWorklogsForRange(
   totalSeconds: number;
   days: ReturnType<typeof groupWorklogsByDay>['days'];
   sprintByIssue: Record<string, string[]>;
-  issueMeta: Record<string, { assignee: string | null; status: string | null }>;
+  issueMeta: Record<
+    string,
+    { assignee: string | null; status: string | null; type: string | null }
+  >;
   session: SessionData;
 }> {
   assertDateRange(from, to);
@@ -625,7 +628,10 @@ export async function fetchWorklogsForRange(
   const needsFetch: JiraIssue[] = [];
   const entries: WorklogEntry[] = [];
   const sprintByIssue: Record<string, string[]> = {};
-  const issueMeta: Record<string, { assignee: string | null; status: string | null }> = {};
+  const issueMeta: Record<
+    string,
+    { assignee: string | null; status: string | null; type: string | null }
+  > = {};
 
   for (const issue of issues) {
     const names = sprintNamesFromField(issue.fields?.[sprintField]);
@@ -633,6 +639,7 @@ export async function fetchWorklogsForRange(
     issueMeta[issue.key] = {
       assignee: issue.fields?.assignee?.displayName ?? null,
       status: issue.fields?.status?.name ?? null,
+      type: issue.fields?.issuetype?.name ?? null,
     };
     const embedded = embeddedWorklogsComplete(issue);
     if (embedded) {
@@ -676,6 +683,7 @@ export async function fetchSprintSummary(
         devEstHours: worklog.devEstHours,
         assignee: meta?.assignee ?? null,
         status: meta?.status ?? null,
+        type: meta?.type ?? null,
       });
     }
   }

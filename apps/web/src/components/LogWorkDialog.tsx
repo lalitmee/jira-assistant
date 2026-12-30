@@ -226,8 +226,18 @@ export function LogWorkDialog({ target, project = '', onClose, onSaved }: Props)
                       <div className={styles.issueListShimmer} aria-busy="true">
                         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                           <div key={i} className={styles.shimmerItem}>
-                            <span className="shimmer-bar" style={{ width: 68, height: 14 }} />
-                            <span className="shimmer-bar" style={{ width: '68%', height: 14 }} />
+                            <span
+                              className="shimmer-bar"
+                              style={{ width: 62, height: 13, flex: 'none' }}
+                            />
+                            <span
+                              className="shimmer-bar"
+                              style={{ flex: 1, minWidth: 0, height: 13 }}
+                            />
+                            <span
+                              className="shimmer-bar"
+                              style={{ width: 54, height: 16, flex: 'none', borderRadius: 999 }}
+                            />
                           </div>
                         ))}
                       </div>

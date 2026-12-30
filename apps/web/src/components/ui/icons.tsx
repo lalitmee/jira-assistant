@@ -377,3 +377,60 @@ export function PlusIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Jira-style Story bookmark. */
+export function StoryIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.2L5 21V4a1 1 0 0 1 1-1z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Jira-style Defect/Bug circle. */
+export function DefectIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 4.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+/** Jira-style Sub-task: an indented child row under a parent. */
+export function SubtaskIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M4 5a1 1 0 0 1 1-1h6a1 1 0 0 1 0 2H5a1 1 0 0 1-1-1zm0 7a1 1 0 0 1 1-1h3v-2l4 3-4 3v-2H5a1 1 0 0 1-1-1zm0 7a1 1 0 0 1 1-1h6a1 1 0 0 1 0 2H5a1 1 0 0 1-1-1z"
+        fill="currentColor"
+      />
+      <rect x="15" y="6" width="6" height="2" rx="1" fill="currentColor" />
+      <rect x="15" y="11" width="6" height="2" rx="1" fill="currentColor" />
+      <rect x="15" y="16" width="6" height="2" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Jira-style Task check square. */
+export function TaskIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm11.7 5.3a1 1 0 0 0-1.4 0L11 12.6l-2.3-2.3a1 1 0 1 0-1.4 1.4l3 3a1 1 0 0 0 1.4 0l5-5a1 1 0 0 0 0-1.4z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+/** Jira-style Epic lightning bolt. */
+export function EpicIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path d="M13.5 2 5 13h5.5L9 22l9-11.5h-5.5L13.5 2z" fill="currentColor" />
+    </svg>
+  );
+}

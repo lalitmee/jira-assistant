@@ -31,6 +31,7 @@ export type SprintIssueTotal = {
   devEstHours: number | null;
   assignee?: string | null;
   status?: string | null;
+  type?: string | null;
 };
 
 export type SprintGroup = {

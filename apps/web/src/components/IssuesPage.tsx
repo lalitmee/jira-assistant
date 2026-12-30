@@ -9,6 +9,7 @@ import {
 import { useSettings } from '../SettingsContext';
 import styles from './IssuesPage.module.css';
 import { Button } from './ui/Button';
+import { IssueTypeChip } from './ui/IssueTypeChip';
 import {
   AddIcon,
   ChevronRight,
@@ -502,7 +503,7 @@ export function IssuesPage({ siteUrl, canWrite, project = '', onLogWork }: Issue
                                 <span>{issue.key}</span>
                                 <OpenInNewIcon width={12} height={12} />
                               </a>
-                              {issue.type && <span className={styles.chip}>{issue.type}</span>}
+                              {issue.type && <IssueTypeChip type={issue.type} />}
                               {issue.status && (
                                 <span className={`${styles.chip} ${styles[`tone_${sTone}`]}`}>
                                   {issue.status}

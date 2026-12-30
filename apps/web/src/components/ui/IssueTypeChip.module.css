@@ -1,0 +1,59 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: var(--pill-radius);
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.icon {
+  flex: none;
+}
+
+/* Jira palette: Story green, Defect red, Sub-task cyan, Task blue, Epic purple. */
+.tone_story {
+  background: var(--type-story-soft);
+  color: var(--type-story);
+  border-color: var(--type-story-border);
+}
+
+.tone_defect {
+  background: var(--type-defect-soft);
+  color: var(--type-defect);
+  border-color: var(--type-defect-border);
+}
+
+.tone_subtask {
+  background: var(--type-subtask-soft);
+  color: var(--type-subtask);
+  border-color: var(--type-subtask-border);
+}
+
+.tone_task {
+  background: var(--type-task-soft);
+  color: var(--type-task);
+  border-color: var(--type-task-border);
+}
+
+.tone_epic {
+  background: var(--type-epic-soft);
+  color: var(--type-epic);
+  border-color: var(--type-epic-border);
+}
+
+.tone_improvement {
+  background: var(--type-improvement-soft);
+  color: var(--type-improvement);
+  border-color: var(--type-improvement-border);
+}
+
+.tone_default {
+  background: var(--weekend);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}

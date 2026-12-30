@@ -15,6 +15,7 @@ export type SprintWorklog = {
   devEstHours: number | null;
   assignee?: string | null;
   status?: string | null;
+  type?: string | null;
 };
 
 export type SprintIssueTotal = {
@@ -24,6 +25,7 @@ export type SprintIssueTotal = {
   devEstHours: number | null;
   assignee: string | null;
   status: string | null;
+  type: string | null;
 };
 
 export type SprintGroup = {
@@ -65,6 +67,7 @@ function addToSprint(sprint: SprintGroup, entry: SprintWorklog): void {
     }
     if (!existing.assignee && entry.assignee) existing.assignee = entry.assignee;
     if (!existing.status && entry.status) existing.status = entry.status;
+    if (!existing.type && entry.type) existing.type = entry.type;
     return;
   }
   sprint.issues.push({
@@ -74,6 +77,7 @@ function addToSprint(sprint: SprintGroup, entry: SprintWorklog): void {
     devEstHours: entry.devEstHours,
     assignee: entry.assignee ?? null,
     status: entry.status ?? null,
+    type: entry.type ?? null,
   });
 }
 

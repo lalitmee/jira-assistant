@@ -29,6 +29,25 @@
   --overlay: rgba(248, 249, 250, 0.72);
   --drawer-backdrop: rgba(32, 33, 36, 0.36);
   --scrollbar: #c4c7c5;
+  /* Jira issue type colors (light). */
+  --type-story: #1f7a34;
+  --type-story-soft: #e6f4ea;
+  --type-story-border: #b7dfc3;
+  --type-defect: #b3261e;
+  --type-defect-soft: #fce8e6;
+  --type-defect-border: #f4bdb8;
+  --type-subtask: #0b6b8f;
+  --type-subtask-soft: #e0f3f9;
+  --type-subtask-border: #a9d9ea;
+  --type-task: #1a5fb4;
+  --type-task-soft: #e4eefb;
+  --type-task-border: #b3cef0;
+  --type-epic: #6b3fa0;
+  --type-epic-soft: #f0e9fa;
+  --type-epic-border: #cdb8ea;
+  --type-improvement: #0f7a63;
+  --type-improvement-soft: #e0f4ef;
+  --type-improvement-border: #a8ddce;
 }
 
 [data-theme="dark"] {
@@ -59,6 +78,25 @@
   --overlay: rgba(23, 23, 23, 0.78);
   --drawer-backdrop: rgba(0, 0, 0, 0.55);
   --scrollbar: #5f6368;
+  /* Jira issue type colors (dark). */
+  --type-story: #7bd88f;
+  --type-story-soft: #12351d;
+  --type-story-border: #2a6b3c;
+  --type-defect: #f28b82;
+  --type-defect-soft: #3d1614;
+  --type-defect-border: #7a2f29;
+  --type-subtask: #6fd3f0;
+  --type-subtask-soft: #0d2f3a;
+  --type-subtask-border: #245e70;
+  --type-task: #8ab4f8;
+  --type-task-soft: #12243d;
+  --type-task-border: #2c4f7c;
+  --type-epic: #c4a6f0;
+  --type-epic-soft: #251735;
+  --type-epic-border: #533a75;
+  --type-improvement: #6fdcc0;
+  --type-improvement-soft: #0e2e28;
+  --type-improvement-border: #235c50;
 }
 
 :root {

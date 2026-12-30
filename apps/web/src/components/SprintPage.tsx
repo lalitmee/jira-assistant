@@ -8,6 +8,7 @@ import {
 import { useSettings } from '../SettingsContext';
 import styles from './SprintPage.module.css';
 import { Button } from './ui/Button';
+import { IssueTypeChip } from './ui/IssueTypeChip';
 import {
   AddIcon,
   CheckCircleIcon,
@@ -455,6 +456,7 @@ export function SprintPage({
                           </div>
 
                           <div className={styles.issueMeta}>
+                            {issue.type && <IssueTypeChip type={issue.type} />}
                             {issue.status && (
                               <span className={`${styles.statusChip} ${styles[`tone_${sTone}`]}`}>
                                 {issue.status}
