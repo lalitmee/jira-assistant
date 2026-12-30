@@ -143,7 +143,7 @@ export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose
                   onChange={(e) => setQuery(e.target.value)}
                 />
                 {searching ? (
-                  <span className={styles.searchStatus}>Searching…</span>
+                  <span className={styles.searchSpinner} role="status" aria-label="Searching" />
                 ) : query ? (
                   <button
                     type="button"
@@ -177,7 +177,22 @@ export function SpaceDrawer({ open, projects, selectedProject, onSelect, onClose
                 </button>
               ) : null}
 
-              {filtered.length > 0 ? (
+              {searching ? (
+                <div className={styles.shimmerList} aria-busy="true">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className={styles.shimmerRow}>
+                      <span
+                        className="shimmer-bar"
+                        style={{ width: 36, height: 36, borderRadius: 8 }}
+                      />
+                      <div className={styles.shimmerText}>
+                        <span className="shimmer-bar" style={{ width: '58%', height: 14 }} />
+                        <span className="shimmer-bar" style={{ width: '32%', height: 11 }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : filtered.length > 0 ? (
                 filtered.map((project) => {
                   const isActive = selectedProject === project.key;
                   const typeLabel = formatProjectType(project.projectTypeKey);

@@ -214,14 +214,20 @@ export function LogWorkDialog({ target, project = '', onClose, onSaved }: Props)
                         autoComplete="off"
                         onChange={(e) => setQuery(e.target.value)}
                       />
-                      {searching && <span className={styles.searchStatus}>Searching…</span>}
+                      {searching && (
+                        <span
+                          className={styles.searchSpinner}
+                          role="status"
+                          aria-label="Searching"
+                        />
+                      )}
                     </div>
-                    {searching && results.length === 0 ? (
+                    {searching ? (
                       <div className={styles.issueListShimmer} aria-busy="true">
-                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                           <div key={i} className={styles.shimmerItem}>
                             <span className="shimmer-bar" style={{ width: 68, height: 14 }} />
-                            <span className="shimmer-bar" style={{ width: '70%', height: 14 }} />
+                            <span className="shimmer-bar" style={{ width: '68%', height: 14 }} />
                           </div>
                         ))}
                       </div>
