@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   getJiraAuthorizationUrl,
@@ -7,6 +8,7 @@ import {
   searchIssues,
 } from '../api';
 import { useSettings } from '../SettingsContext';
+import { resolveReducedMotion } from '../settings';
 import styles from './IssuesPage.module.css';
 import { Button } from './ui/Button';
 import { IssueTypeChip } from './ui/IssueTypeChip';
@@ -38,6 +40,9 @@ const SCOPE_OPTIONS: { value: IssueScope; label: string }[] = [
   { value: 'active-sprint', label: 'Active sprint' },
   { value: 'reported', label: 'Reported by me' },
 ];
+
+/** Matches the topbar nav and calendar page slide. */
+const SCOPE_SLIDE = { duration: 0.32, ease: [0.33, 1, 0.68, 1] } as const;
 
 const PRIORITY_RANK: Record<string, number> = {
   highest: 0,
@@ -163,6 +168,7 @@ function IssuesShimmer() {
 
 export function IssuesPage({ siteUrl, canWrite, project = '', onLogWork }: IssuesPageProps) {
   const { settings } = useSettings();
+  const reduceMotion = resolveReducedMotion(settings.reducedMotion);
   const hosted = isAppsScript();
   const [scope, setScope] = useState<IssueScope>('assigned');
   const [query, setQuery] = useState('');
@@ -311,23 +317,33 @@ export function IssuesPage({ siteUrl, canWrite, project = '', onLogWork }: Issue
           </div>
 
           <div className={styles.scopePills} role="tablist" aria-label="Issue scope">
-            {SCOPE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="tab"
-                aria-selected={scope === opt.value}
-                className={`${styles.scopePill} ${scope === opt.value ? styles.scopePillActive : ''}`}
-                onClick={() => {
-                  setScope(opt.value);
-                  setStatusFilter('all');
-                  setPriorityFilter('all');
-                  setSprintFilter('all');
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {SCOPE_OPTIONS.map((opt) => {
+              const isActive = scope === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`${styles.scopePill} ${isActive ? styles.scopePillActive : ''}`}
+                  onClick={() => {
+                    setScope(opt.value);
+                    setStatusFilter('all');
+                    setPriorityFilter('all');
+                    setSprintFilter('all');
+                  }}
+                >
+                  {isActive ? (
+                    <motion.span
+                      layoutId="scope-pill"
+                      className={styles.scopePillThumb}
+                      transition={reduceMotion ? { duration: 0 } : SCOPE_SLIDE}
+                    />
+                  ) : null}
+                  <span className={styles.scopePillLabel}>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

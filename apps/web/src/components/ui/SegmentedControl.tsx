@@ -36,10 +36,13 @@ export function SegmentedControl<T extends string>({
     const idx = options.findIndex((o) => o.value === value);
     const btn = group.querySelectorAll('button')[idx] as HTMLButtonElement | undefined;
     if (!btn) return;
-    setThumbStyle({
+    const next = {
       width: btn.offsetWidth,
       transform: `translateX(${btn.offsetLeft - 3}px)`,
-    });
+    };
+    setThumbStyle((prev) =>
+      prev.width === next.width && prev.transform === next.transform ? prev : next,
+    );
   }, [value, options]);
 
   return (

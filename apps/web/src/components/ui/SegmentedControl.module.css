@@ -19,8 +19,15 @@
   border-radius: var(--pill-radius);
   background: var(--surface);
   box-shadow: var(--shadow);
-  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+  /* Matches the topbar nav and calendar page slide so every pill moves alike. */
+  transition:
+    transform 0.32s cubic-bezier(0.33, 1, 0.68, 1),
+    width 0.32s cubic-bezier(0.33, 1, 0.68, 1);
   pointer-events: none;
+}
+
+[data-reduced-motion="true"] .thumb {
+  transition: none;
 }
 
 .option {

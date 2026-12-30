@@ -110,6 +110,9 @@
   display: inline-flex;
   align-items: center;
   height: 36px;
+  /* Stable footprint: a native select sizes to its widest option, so without a
+     floor the control visibly grows the moment filter options arrive. */
+  min-width: 150px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--pill-radius);
@@ -129,6 +132,8 @@
 }
 
 .select {
+  flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   color: var(--text);
