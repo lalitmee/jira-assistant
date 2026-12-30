@@ -444,7 +444,7 @@ export function SprintPage({
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="btn-icon-inline"
+                                  className={styles.logBtn}
                                   onClick={() => onLogWork(issue.issueKey, issue.issueSummary)}
                                   title={`Log work on ${issue.issueKey}`}
                                 >

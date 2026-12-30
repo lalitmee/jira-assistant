@@ -347,8 +347,10 @@
 .issueRight {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 10px;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .time {
@@ -356,6 +358,17 @@
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Fixed footprint so every row's action lines up in the same column. */
+.logBtn {
+  min-width: 62px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
 }
 
 .est {
