@@ -1,6 +1,6 @@
-import type { MouseEvent } from 'react';
+import { type MouseEvent, useEffect, useState } from 'react';
 import type { DayBucket, WorklogEntry } from '../api';
-import { estimateStatus, formatDuration } from '../api';
+import { estimateStatus, formatDuration, getJiraAuthorizationUrl, isAppsScript } from '../api';
 import { useSettings } from '../SettingsContext';
 import {
   auditConfigFromSettings,
@@ -147,6 +147,23 @@ export function DayDrawer({
   onRepeatWorklog,
 }: Props) {
   const { settings } = useSettings();
+  const hosted = isAppsScript();
+  const [reconnectHref, setReconnectHref] = useState<string | null>(hosted ? null : '/auth/jira');
+
+  useEffect(() => {
+    if (!hosted || canWrite) return;
+    let active = true;
+    getJiraAuthorizationUrl()
+      .then((url) => {
+        if (active) setReconnectHref(url);
+      })
+      .catch(() => {
+        if (active) setReconnectHref(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hosted, canWrite]);
   const audit = auditConfigFromSettings(settings);
   const durationFormat = settings.durationFormat;
   const worklogs = bucket?.worklogs ?? [];
@@ -231,12 +248,22 @@ export function DayDrawer({
         {date ? (
           <div className="drawer-actions">
             {canWrite ? (
-              <Button variant="secondary" size="sm" onClick={() => onLogWork(date)}>
-                Log work
+              <Button variant="primary" size="sm" onClick={() => onLogWork(date)}>
+                + Log work
+              </Button>
+            ) : reconnectHref ? (
+              <Button
+                as="a"
+                variant="secondary"
+                size="sm"
+                href={reconnectHref}
+                target={hosted ? '_top' : undefined}
+              >
+                Reconnect to enable logging
               </Button>
             ) : (
-              <Button as="a" variant="secondary" size="sm" href="/auth/jira">
-                Reconnect to enable logging
+              <Button variant="secondary" size="sm" disabled>
+                Preparing reconnect…
               </Button>
             )}
           </div>

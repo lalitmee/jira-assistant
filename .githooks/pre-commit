@@ -25,7 +25,10 @@ fi
 # 3. Run Biome check on staged code/config files if installed
 BIOME_BIN="./node_modules/.bin/biome"
 if [ -x "$BIOME_BIN" ] && [ -f "biome.json" -o -f "biome.jsonc" ]; then
-  mapfile -t CODE_FILES < <(printf '%s\n' "$STAGED_FILES" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs|json|css)$' || true)
+  CODE_FILES=()
+  while IFS= read -r file; do
+    [ -n "$file" ] && CODE_FILES+=("$file")
+  done < <(printf '%s\n' "$STAGED_FILES" | grep -E '\.(ts|tsx|js|jsx|mjs|cjs|json|css)$' || true)
   if [ "${#CODE_FILES[@]}" -gt 0 ]; then
     "$BIOME_BIN" check --no-errors-on-unmatched --diagnostic-level=error "${CODE_FILES[@]}"
   fi

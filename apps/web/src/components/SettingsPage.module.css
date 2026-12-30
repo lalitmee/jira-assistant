@@ -1,11 +1,10 @@
 .page {
+  width: 100%;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
   gap: 28px;
   align-items: start;
-  max-width: 1020px;
-  margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: 4px 0 32px;
 }
 
 .sidebar {
@@ -13,16 +12,16 @@
   top: 76px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 16px 12px 12px;
 }
 
 .sidebarHeader {
-  padding: 0 8px 6px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 8px 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 .heading {
@@ -30,12 +29,13 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text);
 }
 
 .sidebarSub {
   margin: 2px 0 0;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 .navList {
@@ -45,6 +45,7 @@
 }
 
 .navItem {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -53,34 +54,41 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-secondary);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition:
-    background 0.14s ease,
-    color 0.14s ease;
+  transition: color 0.14s ease;
 }
 
 .navItem:hover {
-  background: var(--surface-2);
+  background: var(--bg);
   color: var(--text);
 }
 
 .navItemActive {
-  background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--blue);
   font-weight: 600;
 }
 
 .navItemActive:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: transparent;
+  color: var(--blue);
+}
+
+.navActivePill {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  z-index: 0;
 }
 
 .navIcon {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -88,6 +96,8 @@
 }
 
 .navLabel {
+  position: relative;
+  z-index: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -95,40 +105,22 @@
 
 .sidebarFooter {
   padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 .resetBtn {
   width: 100%;
   justify-content: flex-start;
   gap: 8px;
-  color: var(--muted);
+  color: var(--text-secondary);
+}
+
+.panelStage {
+  min-width: 0;
 }
 
 .panel {
   min-width: 0;
-  animation: settingsFadeSlide 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.panelNoMotion {
-  animation: none;
-}
-
-@keyframes settingsFadeSlide {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel {
-    animation: none;
-  }
 }
 
 .panelHeader {
@@ -142,11 +134,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--blue-soft);
+  color: var(--blue);
   flex-shrink: 0;
 }
 
@@ -155,12 +147,13 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text);
 }
 
 .panelDesc {
   margin: 2px 0 0;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 .auditHours {
@@ -171,14 +164,14 @@
 
 .auditHoursSep {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 @media (max-width: 760px) {
   .page {
     grid-template-columns: 1fr;
     gap: 16px;
-    padding: 16px 14px 40px;
+    padding: 0 0 32px;
   }
 
   .sidebar {

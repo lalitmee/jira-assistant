@@ -1,14 +1,21 @@
 .page {
-  max-width: 1020px;
-  margin: 0 auto;
-  padding: 20px 20px 48px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .header {
+  position: sticky;
+  top: 60px;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-bottom: 18px;
+  gap: 12px;
+  background: var(--bg);
+  margin: -20px -28px 0;
+  padding: 16px 28px 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .titleRow {
@@ -32,8 +39,8 @@
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--blue-soft);
+  color: var(--blue);
 }
 
 .heading {
@@ -41,18 +48,62 @@
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text);
 }
 
-.range {
+.rangePill {
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--pill-radius);
+  padding: 3px 10px;
 }
 
-.controls {
+.toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 280px;
+  min-width: 180px;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 7px 12px 7px 32px;
+  border-radius: var(--pill-radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.searchInput::placeholder {
+  color: var(--text-secondary);
+}
+
+.searchInput:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue-soft);
 }
 
 .selectWrap {
@@ -60,14 +111,20 @@
   align-items: center;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0 8px;
-  color: var(--muted);
+  border-radius: var(--pill-radius);
+  padding: 0 10px;
+  color: var(--text-secondary);
+  transition: border-color 0.14s ease;
+}
+
+.selectWrap:hover {
+  border-color: var(--blue);
 }
 
 .selectIcon {
   flex-shrink: 0;
   margin-right: 4px;
+  color: var(--text-secondary);
 }
 
 .select {
@@ -77,7 +134,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-  padding: 6px 4px;
+  padding: 7px 4px;
   cursor: pointer;
 }
 
@@ -85,80 +142,94 @@
   outline: none;
 }
 
-.searchWrap {
-  position: relative;
+.shimmerWrap {
   display: flex;
-  align-items: center;
-}
-
-.inputIcon {
-  position: absolute;
-  left: 11px;
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.searchInput {
-  width: 100%;
-  padding: 9px 12px 9px 34px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-}
-
-.searchInput:focus {
-  outline: none;
-  border-color: var(--accent);
+  flex-direction: column;
+  gap: 16px;
 }
 
 .kpiGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 14px;
 }
 
 .kpiCard {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 11px;
-  padding: 14px 16px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .kpiLabel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.kpiBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.kpiBadgeBlue {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.kpiBadgeOk {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.kpiBadgeWarn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.kpiBadgeDanger {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .kpiValue {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 
+.kpiValueMuted {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .kpiBarTrack {
-  height: 5px;
-  border-radius: 999px;
-  background: var(--surface-2);
+  height: 6px;
+  border-radius: var(--pill-radius);
+  background: var(--weekend);
   overflow: hidden;
-  margin-top: 2px;
 }
 
 .kpiBarFill {
   height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
+  border-radius: var(--pill-radius);
+  background: var(--ok);
+}
+
+.kpiBarFillOver {
+  background: var(--danger);
 }
 
 .cards {
@@ -170,8 +241,8 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
 }
 
 .cardHead {
@@ -180,8 +251,8 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .cardTitle {
@@ -194,53 +265,47 @@
 .sprintName {
   margin: 0;
   font-size: 15px;
-  font-weight: 650;
-}
-
-.state {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: capitalize;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  font-weight: 700;
+  color: var(--text);
 }
 
 .countChip {
   font-size: 11px;
   font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  border: 1px solid var(--border);
+  padding: 1px 8px;
+  border-radius: var(--pill-radius);
+  background: var(--blue-soft);
+  color: var(--blue);
 }
 
 .total {
   font-size: 15px;
   font-weight: 700;
-  color: var(--text);
+  color: var(--ok);
   white-space: nowrap;
 }
 
-.issues {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.issuesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  gap: 14px 20px;
 }
 
 .issueRow {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
 }
 
 .issueHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .issueInfo {
@@ -257,12 +322,13 @@
   gap: 3px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--blue);
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .key:hover {
+  color: var(--blue-hover);
   text-decoration: underline;
 }
 
@@ -284,18 +350,19 @@
 
 .time {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
   white-space: nowrap;
 }
 
 .est {
-  color: var(--muted);
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
 .estOver {
-  color: var(--over-text);
+  color: var(--danger);
+  font-weight: 600;
 }
 
 .issueMeta {
@@ -304,15 +371,33 @@
   gap: 10px;
   flex-wrap: wrap;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 .statusChip {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text);
-  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--pill-radius);
+  font-weight: 600;
+}
+
+.tone_ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.tone_info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.tone_warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.tone_neutral {
+  background: var(--weekend);
+  color: var(--text-secondary);
 }
 
 .metaItem {
@@ -323,29 +408,38 @@
 
 .barTrack {
   height: 5px;
-  border-radius: 999px;
-  background: var(--surface-2);
+  border-radius: var(--pill-radius);
+  background: var(--weekend);
   overflow: hidden;
+  margin-top: 2px;
 }
 
 .barFill {
   height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
+  border-radius: var(--pill-radius);
+  background: var(--blue);
+}
+
+.barFillOver {
+  background: var(--danger);
 }
 
 .empty {
-  padding: 40px 16px;
+  padding: 48px 16px;
   text-align: center;
-  color: var(--muted);
+  color: var(--text-secondary);
   font-size: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 @media (max-width: 720px) {
   .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .issuesGrid {
     grid-template-columns: 1fr;
   }
 

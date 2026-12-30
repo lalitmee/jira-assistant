@@ -1,6 +1,7 @@
-import type { Me } from '../api';
-import { AddIcon } from './ui/icons';
+import { useEffect, useState } from 'react';
+import { getJiraAuthorizationUrl, isAppsScript, type Me } from '../api';
 import { Button } from './ui/Button';
+import { AddIcon } from './ui/icons';
 
 type Props = {
   me: Me;
@@ -8,6 +9,24 @@ type Props = {
 };
 
 export function Footer({ me, onQuickLog }: Props) {
+  const hosted = isAppsScript();
+  const [reconnectHref, setReconnectHref] = useState<string | null>(hosted ? null : '/auth/jira');
+
+  useEffect(() => {
+    if (!hosted || me.canWrite) return;
+    let active = true;
+    getJiraAuthorizationUrl()
+      .then((url) => {
+        if (active) setReconnectHref(url);
+      })
+      .catch(() => {
+        if (active) setReconnectHref(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hosted, me.canWrite]);
+
   return (
     <footer className="app-footer">
       <div className="app-footer-left">
@@ -24,9 +43,19 @@ export function Footer({ me, onQuickLog }: Props) {
             <AddIcon className="btn-icon-inline" />
             Log work
           </Button>
-        ) : (
-          <Button as="a" variant="secondary" size="sm" href="/auth/jira">
+        ) : reconnectHref ? (
+          <Button
+            as="a"
+            variant="secondary"
+            size="sm"
+            href={reconnectHref}
+            target={hosted ? '_top' : undefined}
+          >
             Reconnect to enable logging
+          </Button>
+        ) : (
+          <Button variant="secondary" size="sm" disabled>
+            Preparing reconnect…
           </Button>
         )}
       </div>

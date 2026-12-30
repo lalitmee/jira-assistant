@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  searchIssues,
+  getJiraAuthorizationUrl,
   type IssueScope,
   type IssueSummary,
+  isAppsScript,
+  searchIssues,
 } from '../api';
 import { useSettings } from '../SettingsContext';
+import styles from './IssuesPage.module.css';
 import { Button } from './ui/Button';
 import {
   AddIcon,
@@ -18,7 +21,6 @@ import {
   SortIcon,
   SprintIcon,
 } from './ui/icons';
-import styles from './IssuesPage.module.css';
 
 type GroupBy = 'sprint' | 'status' | 'assignee' | 'priority' | 'flat';
 type SortBy = 'dueDate' | 'priority' | 'updated';
@@ -39,15 +41,65 @@ const PRIORITY_RANK: Record<string, number> = {
   highest: 0,
   critical: 0,
   blocker: 0,
+  'p0 - blocker': 0,
+  'p1 - blocker': 0,
+  'p1 - critical': 0,
   high: 1,
+  'p2 - high': 1,
+  'p2 - critical': 1,
   medium: 2,
+  major: 2,
+  'p3 - major': 2,
   low: 3,
+  minor: 3,
+  'p4 - minor': 3,
   lowest: 4,
 };
 
 function priorityScore(priority: string | null): number {
   if (!priority) return 99;
-  return PRIORITY_RANK[priority.toLowerCase()] ?? 50;
+  const lower = priority.toLowerCase();
+  if (PRIORITY_RANK[lower] != null) return PRIORITY_RANK[lower];
+  if (lower.includes('blocker') || lower.includes('p0') || lower.includes('p1')) return 0;
+  if (lower.includes('high') || lower.includes('critical') || lower.includes('p2')) return 1;
+  if (lower.includes('major') || lower.includes('medium') || lower.includes('p3')) return 2;
+  if (lower.includes('low') || lower.includes('minor') || lower.includes('p4')) return 3;
+  return 50;
+}
+
+function statusTone(status: string | null): 'ok' | 'info' | 'warn' | 'neutral' {
+  if (!status) return 'neutral';
+  const s = status.toLowerCase();
+  if (s.includes('done') || s.includes('closed') || s.includes('resolved') || s.includes('live')) {
+    return 'ok';
+  }
+  if (
+    s.includes('block') ||
+    s.includes('change') ||
+    s.includes('hold') ||
+    s.includes('reopen') ||
+    s.includes('reject')
+  ) {
+    return 'warn';
+  }
+  if (
+    s.includes('progress') ||
+    s.includes('dev') ||
+    s.includes('review') ||
+    s.includes('qa') ||
+    s.includes('test')
+  ) {
+    return 'info';
+  }
+  return 'neutral';
+}
+
+function priorityTone(priority: string | null): 'danger' | 'warn' | 'info' | 'neutral' {
+  const score = priorityScore(priority);
+  if (score === 0) return 'danger';
+  if (score === 1) return 'warn';
+  if (score === 2) return 'info';
+  return 'neutral';
 }
 
 function getSprintLabel(issue: IssueSummary): string {
@@ -70,8 +122,46 @@ function groupKeyFor(issue: IssueSummary, groupBy: GroupBy): string {
   }
 }
 
+function IssuesShimmer() {
+  return (
+    <output className={styles.groups} aria-label="Loading issues" aria-busy="true">
+      {[0, 1].map((g) => (
+        <section key={g} className={styles.group}>
+          <div className={styles.shimmerGroupHead}>
+            <span className="shimmer-bar" style={{ width: 150, height: 16 }} />
+            <span className="shimmer-bar" style={{ width: 28, height: 18, borderRadius: 999 }} />
+          </div>
+          <div className={styles.grid}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className={styles.card}>
+                <div className={styles.shimmerRow}>
+                  <span className="shimmer-bar" style={{ width: 72, height: 16 }} />
+                  <span
+                    className="shimmer-bar"
+                    style={{ width: 54, height: 18, borderRadius: 999 }}
+                  />
+                  <span
+                    className="shimmer-bar"
+                    style={{ width: 76, height: 18, borderRadius: 999 }}
+                  />
+                </div>
+                <span className="shimmer-bar" style={{ width: '86%', height: 16, marginTop: 10 }} />
+                <div className={styles.shimmerRow} style={{ marginTop: 12 }}>
+                  <span className="shimmer-bar" style={{ width: 96, height: 13 }} />
+                  <span className="shimmer-bar" style={{ width: 84, height: 13 }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </output>
+  );
+}
+
 export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
   const { settings } = useSettings();
+  const hosted = isAppsScript();
   const [scope, setScope] = useState<IssueScope>('assigned');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -83,6 +173,22 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
   const [issues, setIssues] = useState<IssueSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reconnectHref, setReconnectHref] = useState<string | null>(hosted ? null : '/auth/jira');
+
+  useEffect(() => {
+    if (!hosted || canWrite) return;
+    let active = true;
+    getJiraAuthorizationUrl()
+      .then((url) => {
+        if (active) setReconnectHref(url);
+      })
+      .catch(() => {
+        if (active) setReconnectHref(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hosted, canWrite]);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,7 +291,10 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
   };
 
   const hasActiveFilters =
-    statusFilter !== 'all' || priorityFilter !== 'all' || sprintFilter !== 'all' || query.trim() !== '';
+    statusFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    sprintFilter !== 'all' ||
+    query.trim() !== '';
 
   return (
     <div className={styles.page}>
@@ -196,9 +305,7 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
               <IssuesIcon width={20} height={20} />
             </span>
             <h1 className={styles.heading}>My issues</h1>
-            {!loading && (
-              <span className={styles.countBadge}>{filteredIssues.length}</span>
-            )}
+            {!loading && <span className={styles.countBadge}>{filteredIssues.length}</span>}
           </div>
 
           <div className={styles.scopePills} role="tablist" aria-label="Issue scope">
@@ -224,10 +331,19 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
 
         {!canWrite && (
           <div className={styles.reconnectBanner}>
-            <span>Log Work is disabled until Jira write permissions are granted.</span>
-            <a className={styles.reconnectLink} href="/auth/login">
-              Reconnect to enable logging
-            </a>
+            <span>
+              Your Jira session only has read access. Reconnect once to grant worklog write
+              permissions.
+            </span>
+            {reconnectHref && (
+              <a
+                className={styles.reconnectLink}
+                href={reconnectHref}
+                target={hosted ? '_top' : undefined}
+              >
+                Reconnect to enable logging →
+              </a>
+            )}
           </div>
         )}
 
@@ -340,7 +456,7 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
       {error && <div className="banner-error">{error}</div>}
 
       {loading ? (
-        <div className={styles.empty}>Loading issues…</div>
+        <IssuesShimmer />
       ) : filteredIssues.length === 0 ? (
         <div className={styles.empty}>No matching issues found.</div>
       ) : (
@@ -367,12 +483,14 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
                 )}
 
                 {!isCollapsed && (
-                  <div className={styles.list}>
+                  <div className={styles.grid}>
                     {groupIssues.map((issue) => {
                       const sprintName = getSprintLabel(issue);
+                      const sTone = statusTone(issue.status);
+                      const pTone = priorityTone(issue.priority);
                       return (
-                        <div key={issue.key} className={styles.row}>
-                          <div className={styles.main}>
+                        <article key={issue.key} className={styles.card}>
+                          <div className={styles.cardBody}>
                             <div className={styles.topLine}>
                               <a
                                 className={styles.key}
@@ -385,12 +503,14 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
                               </a>
                               {issue.type && <span className={styles.chip}>{issue.type}</span>}
                               {issue.status && (
-                                <span className={`${styles.chip} ${styles.chipStatus}`}>
+                                <span className={`${styles.chip} ${styles[`tone_${sTone}`]}`}>
                                   {issue.status}
                                 </span>
                               )}
                               {issue.priority && (
-                                <span className={styles.chip}>{issue.priority}</span>
+                                <span className={`${styles.chip} ${styles[`tone_${pTone}`]}`}>
+                                  {issue.priority}
+                                </span>
                               )}
                               {groupBy !== 'sprint' && sprintName !== 'No sprint' && (
                                 <span className={`${styles.chip} ${styles.chipSprint}`}>
@@ -400,7 +520,9 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
                             </div>
 
                             <div className={styles.summary}>{issue.summary}</div>
+                          </div>
 
+                          <div className={styles.cardFooter}>
                             <div className={styles.metaRow}>
                               {issue.assignee && (
                                 <span className={styles.metaItem}>
@@ -412,9 +534,7 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
                                 <span className={styles.metaItem}>Due {issue.dueDate}</span>
                               )}
                             </div>
-                          </div>
 
-                          <div className={styles.actions}>
                             {canWrite && (
                               <Button
                                 size="sm"
@@ -426,7 +546,7 @@ export function IssuesPage({ siteUrl, canWrite, onLogWork }: IssuesPageProps) {
                               </Button>
                             )}
                           </div>
-                        </div>
+                        </article>
                       );
                     })}
                   </div>
