@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import type { Context } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -16,13 +17,23 @@ import {
   setSession,
 } from './session.js';
 import {
+  addWorklog,
   buildAuthorizeUrl,
   buildSessionAfterOAuth,
+  deleteWorklog,
   fetchMyself,
+  fetchSprintSummary,
   fetchWorklogsForRange,
   pickAvatarUrl,
+  searchMyIssues,
+  updateWorklog,
 } from './jira.js';
 import { assertDateRange } from './dates.js';
+import {
+  buildWorklogPayload,
+  canWriteWorklogs,
+  parseDurationToSeconds,
+} from './worklogWrite.js';
 
 const app = new Hono();
 
@@ -106,6 +117,7 @@ app.get('/api/me', async (c) => {
     siteName: session.siteName,
     siteUrl: session.siteUrl,
     avatarUrl: session.avatarUrl ?? null,
+    canWrite: canWriteWorklogs(session.scopes),
   });
 });
 
@@ -114,6 +126,143 @@ const worklogCache = new Map<
   { expiresAt: number; payload: { from: string; to: string; totalSeconds: number; days: unknown } }
 >();
 const WORKLOG_CACHE_TTL_MS = 60_000;
+
+/** Drop every cached range for one account after a write. */
+function invalidateWorklogCache(accountId: string): void {
+  for (const key of worklogCache.keys()) {
+    if (key.startsWith(`${accountId}|`)) worklogCache.delete(key);
+  }
+}
+
+type WriteBody = {
+  issueKey?: unknown;
+  started?: unknown;
+  seconds?: unknown;
+  duration?: unknown;
+  comment?: unknown;
+};
+
+/** Resolves the duration from either raw seconds or a typed duration string. */
+function resolveSeconds(body: WriteBody): { seconds: number } | { error: string } {
+  if (typeof body.seconds === 'number' || typeof body.seconds === 'string') {
+    const seconds = Number(body.seconds);
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      return { error: 'Duration must be greater than zero' };
+    }
+    return { seconds: Math.round(seconds) };
+  }
+  if (typeof body.duration === 'string') return parseDurationToSeconds(body.duration);
+  return { error: 'Enter a duration' };
+}
+
+function writeError(c: Context, err: unknown) {
+  const status = (err as { status?: number }).status ?? 500;
+  const message = err instanceof Error ? err.message : 'Worklog request failed';
+  return c.json({ error: message }, status as 400 | 401 | 403 | 500 | 502);
+}
+
+app.post('/api/worklogs', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  const body = (await c.req.json().catch(() => ({}))) as WriteBody;
+  const issueKey = typeof body.issueKey === 'string' ? body.issueKey.trim() : '';
+  if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(issueKey)) {
+    return c.json({ error: 'Pick an issue' }, 400);
+  }
+
+  const seconds = resolveSeconds(body);
+  if ('error' in seconds) return c.json({ error: seconds.error }, 400);
+
+  const built = buildWorklogPayload({
+    startedIso: typeof body.started === 'string' ? body.started : '',
+    seconds: seconds.seconds,
+    comment: typeof body.comment === 'string' ? body.comment : '',
+  });
+  if ('error' in built) return c.json({ error: built.error }, 400);
+
+  try {
+    const result = await addWorklog(session, issueKey, built.payload);
+    if (result.session !== session) await setSession(c, result.session);
+    invalidateWorklogCache(session.accountId);
+    return c.json({ ok: true, worklogId: result.worklogId });
+  } catch (err) {
+    return writeError(c, err);
+  }
+});
+
+app.put('/api/worklogs/:issueKey/:worklogId', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  const issueKey = c.req.param('issueKey');
+  const worklogId = c.req.param('worklogId');
+  const body = (await c.req.json().catch(() => ({}))) as WriteBody;
+
+  const seconds = resolveSeconds(body);
+  if ('error' in seconds) return c.json({ error: seconds.error }, 400);
+
+  const built = buildWorklogPayload({
+    startedIso: typeof body.started === 'string' ? body.started : '',
+    seconds: seconds.seconds,
+    comment: typeof body.comment === 'string' ? body.comment : '',
+  });
+  if ('error' in built) return c.json({ error: built.error }, 400);
+
+  try {
+    const result = await updateWorklog(session, issueKey, worklogId, built.payload);
+    if (result.session !== session) await setSession(c, result.session);
+    invalidateWorklogCache(session.accountId);
+    return c.json({ ok: true, worklogId: result.worklogId ?? worklogId });
+  } catch (err) {
+    return writeError(c, err);
+  }
+});
+
+app.delete('/api/worklogs/:issueKey/:worklogId', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  try {
+    const result = await deleteWorklog(session, c.req.param('issueKey'), c.req.param('worklogId'));
+    if (result.session !== session) await setSession(c, result.session);
+    invalidateWorklogCache(session.accountId);
+    return c.json({ ok: true });
+  } catch (err) {
+    return writeError(c, err);
+  }
+});
+
+app.get('/api/issues', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  try {
+    const result = await searchMyIssues(session, c.req.query('q') ?? '');
+    if (result.session !== session) await setSession(c, result.session);
+    return c.json({ issues: result.issues });
+  } catch (err) {
+    return writeError(c, err);
+  }
+});
+
+app.get('/api/sprints', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  const from = c.req.query('from') || '';
+  const to = c.req.query('to') || '';
+  const timeZone = c.req.header('x-timezone') || c.req.query('tz') || 'UTC';
+
+  try {
+    assertDateRange(from, to);
+    const result = await fetchSprintSummary(session, from, to, timeZone);
+    if (result.session !== session) await setSession(c, result.session);
+    return c.json({ from: result.from, to: result.to, sprints: result.sprints });
+  } catch (err) {
+    return writeError(c, err);
+  }
+});
 
 app.get('/api/worklogs', async (c) => {
   const session = await getSession(c);

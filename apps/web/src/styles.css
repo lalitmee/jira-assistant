@@ -1680,6 +1680,38 @@ a:hover {
   border-bottom: 1px solid var(--border);
 }
 
+.drawer-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.entry-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.entry-action {
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.entry-action:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.entry-action-danger:hover {
+  color: var(--danger);
+}
+
 .entry-row:last-child {
   border-bottom: none;
 }
@@ -1879,6 +1911,10 @@ a:hover {
   max-width: 720px;
   margin: 0 auto;
   padding: 16px 20px 48px;
+}
+
+.main-wide {
+  max-width: 960px;
 }
 
 .topbar .brand button {

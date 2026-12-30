@@ -6,6 +6,9 @@ import { RangeBar } from './components/RangeBar';
 import { LayoutSwitcher } from './components/LayoutSwitcher';
 import { MonthView, WeekView, type MonthViewHandle, type WeekViewHandle } from './components/CalendarViews';
 import { DayDrawer } from './components/DayDrawer';
+import { LogWorkDialog, type LogWorkTarget } from './components/LogWorkDialog';
+import { IssuesPage } from './components/IssuesPage';
+import { SprintPage } from './components/SprintPage';
 import { SettingsPage } from './components/SettingsPage';
 import { Button } from './components/ui/Button';
 import { useSettings } from './SettingsContext';
@@ -15,9 +18,11 @@ import { useCalendarNavigation } from './hooks/useCalendarNavigation';
 import { useWorklogs } from './hooks/useWorklogs';
 import {
   canGoNextMonth,
+  deleteWorklog,
   getJiraAuthorizationUrl,
   isAppsScript,
   monthRange,
+  type WorklogEntry,
 } from './api';
 import {
   isRangeCoveredBySegments,
@@ -27,6 +32,7 @@ import {
   weekWindowStartForFocus,
   type CalendarLayout,
 } from './components/DayChip';
+import { nextDateIso } from './lib/worklogForm';
 
 function ConnectToJira() {
   const hosted = isAppsScript();
@@ -48,7 +54,7 @@ function ConnectToJira() {
   return <Button as="a" href={href} target={hosted ? '_top' : undefined}>Connect to Jira</Button>;
 }
 
-type AppView = 'calendar' | 'settings';
+type AppView = 'calendar' | 'settings' | 'issues' | 'sprints';
 
 export function App() {
   const { settings, updateSettings } = useSettings();
@@ -66,6 +72,7 @@ export function App() {
 
   const [view, setView] = useState<AppView>('calendar');
   const [todayAnimating, setTodayAnimating] = useState(false);
+  const [logTarget, setLogTarget] = useState<LogWorkTarget | null>(null);
   const monthViewRef = useRef<MonthViewHandle>(null);
   const weekViewRef = useRef<WeekViewHandle>(null);
 
@@ -95,7 +102,6 @@ export function App() {
   // 3. Worklog cache manager hook
   const {
     data,
-    loading,
     visibleFetching: calendarLoading,
     visibleRangeLoaded,
     error: worklogError,
@@ -126,6 +132,30 @@ export function App() {
   });
 
   const error = authError || worklogError;
+
+  /** Refetch just the touched day so the calendar reflects the write immediately. */
+  const refreshDay = useCallback(
+    (date: string) => {
+      void prefetchRange(date, date);
+    },
+    [prefetchRange],
+  );
+
+  const handleDeleteWorklog = useCallback(
+    async (entry: WorklogEntry) => {
+      const ok = window.confirm(
+        `Delete the ${entry.issueKey} entry? This removes it from Jira and cannot be undone.`,
+      );
+      if (!ok) return;
+      try {
+        await deleteWorklog(entry.issueKey, entry.id);
+        if (selected) refreshDay(selected);
+      } catch (failure) {
+        window.alert(failure instanceof Error ? failure.message : 'Could not delete the worklog');
+      }
+    },
+    [selected, refreshDay],
+  );
 
   const onLogout = async () => {
     await handleLogout();
@@ -177,6 +207,10 @@ export function App() {
   const goToday = useCallback(() => {
     resetToTodayView(layout);
   }, [layout, resetToTodayView]);
+
+  const onLogoutClick = useCallback(() => {
+    void onLogout();
+  }, [onLogout]);
 
   const handleGoToday = useCallback(() => {
     if (todayAnimating) return;
@@ -330,9 +364,47 @@ export function App() {
   if (view === 'settings') {
     return (
       <div className="app-shell">
-        <Header me={me} onLogout={onLogout} onBack={() => setView('calendar')} />
+        <Header me={me} onLogout={onLogoutClick} onBack={() => setView('calendar')} />
         <main className="main main-settings">
           <SettingsPage />
+        </main>
+      </div>
+    );
+  }
+
+  if (view === 'issues') {
+    return (
+      <div className="app-shell">
+        <Header me={me} onLogout={onLogoutClick} onBack={() => setView('calendar')} />
+        <main className="main main-settings main-wide">
+          <IssuesPage
+            siteUrl={me.siteUrl}
+            canWrite={Boolean(me.canWrite)}
+            onLogWork={(issueKey, issueSummary) =>
+              setLogTarget({
+                mode: 'create',
+                date: selected ?? from,
+                issueKey,
+                issueSummary,
+              })
+            }
+          />
+        </main>
+        <LogWorkDialog
+          target={logTarget}
+          onClose={() => setLogTarget(null)}
+          onSaved={refreshDay}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'sprints') {
+    return (
+      <div className="app-shell">
+        <Header me={me} onLogout={onLogoutClick} onBack={() => setView('calendar')} />
+        <main className="main main-settings main-wide">
+          <SprintPage from={from} to={to} siteUrl={me.siteUrl} />
         </main>
       </div>
     );
@@ -342,8 +414,10 @@ export function App() {
     <div className="app-shell">
       <Header
         me={me}
-        onLogout={onLogout}
+        onLogout={onLogoutClick}
         onOpenSettings={() => setView('settings')}
+        onOpenIssues={() => setView('issues')}
+        onOpenSprints={() => setView('sprints')}
         controls={
           layout === 'week' ? (
             <RangeBar
@@ -442,7 +516,40 @@ export function App() {
         date={selected}
         bucket={selected ? data?.days?.[selected] : undefined}
         siteUrl={me.siteUrl}
+        canWrite={Boolean(me.canWrite)}
         onClose={closeDay}
+        onLogWork={(date, issueKey, issueSummary) =>
+          setLogTarget({ mode: 'create', date, issueKey, issueSummary })
+        }
+        onEditWorklog={(date, entry) =>
+          setLogTarget({
+            mode: 'edit',
+            date,
+            issueKey: entry.issueKey,
+            issueSummary: entry.issueSummary,
+            worklogId: entry.id,
+            seconds: entry.timeSpentSeconds,
+            comment: entry.comment ?? '',
+            started: entry.started,
+          })
+        }
+        onDeleteWorklog={(entry) => void handleDeleteWorklog(entry)}
+        onRepeatWorklog={(date, entry) =>
+          setLogTarget({
+            mode: 'create',
+            date: nextDateIso(date),
+            issueKey: entry.issueKey,
+            issueSummary: entry.issueSummary,
+            seconds: entry.timeSpentSeconds,
+            comment: entry.comment ?? '',
+          })
+        }
+      />
+
+      <LogWorkDialog
+        target={logTarget}
+        onClose={() => setLogTarget(null)}
+        onSaved={refreshDay}
       />
     </div>
   );

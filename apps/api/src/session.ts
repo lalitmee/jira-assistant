@@ -16,6 +16,11 @@ export type SessionData = {
   displayName: string;
   /** Jira profile avatar URL (usually 48x48). */
   avatarUrl?: string;
+  /**
+   * Scopes actually granted at consent time. Sessions created before worklog
+   * writing existed have no value, which reads as read-only until reconnect.
+   */
+  scopes?: string[];
 };
 
 const COOKIE = 'ja_sid';

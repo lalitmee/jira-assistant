@@ -10,10 +10,20 @@ type Props = {
   onLogout: () => void;
   controls?: ReactNode;
   onOpenSettings?: () => void;
+  onOpenIssues?: () => void;
+  onOpenSprints?: () => void;
   onBack?: () => void;
 };
 
-export function Header({ me, onLogout, controls, onOpenSettings, onBack }: Props) {
+export function Header({
+  me,
+  onLogout,
+  controls,
+  onOpenSettings,
+  onOpenIssues,
+  onOpenSprints,
+  onBack,
+}: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -33,7 +43,13 @@ export function Header({ me, onLogout, controls, onOpenSettings, onBack }: Props
 
       <div className="user-meta">
         {me ? (
-          <UserMenu me={me} onLogout={onLogout} onOpenSettings={onOpenSettings} />
+          <UserMenu
+            me={me}
+            onLogout={onLogout}
+            onOpenSettings={onOpenSettings}
+            onOpenIssues={onOpenIssues}
+            onOpenSprints={onOpenSprints}
+          />
         ) : (
           <ThemeToggle />
         )}

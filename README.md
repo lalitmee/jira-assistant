@@ -7,11 +7,14 @@ Jira Assistant is a personal, local-first app for working with Jira Cloud. Its f
 | Feature                                                                       | Description                                                                                                                                | Status |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
 | Worklog Auditor                                                               | Review Jira worklogs in month and week calendar views, choose a date range, audit daily totals, and inspect worklog details and estimates. | ✅     |
+| Log Work                                                                      | Add worklogs from a day in the calendar, from the day drawer, or from the issues list. Supports edit, delete, and repeat-to-next-day.       | ✅     |
+| [My Issues Dashboard](https://github.com/lalitmee/jira-assistant/issues/2)    | View assigned Jira issues with status, priority, due date, and links to Jira, with one-click logging.                                      | ✅     |
+| [Sprint Worklog Summary](https://github.com/lalitmee/jira-assistant/issues/3) | Summarize your logged time by sprint and issue, with estimates where available.                                                            | ✅     |
 | [CSV Export](https://github.com/lalitmee/jira-assistant/issues/1)             | Export worklogs from the selected calendar date range to CSV.                                                                              | ⏳     |
-| [My Issues Dashboard](https://github.com/lalitmee/jira-assistant/issues/2)    | View assigned Jira issues with status, priority, due date, and links to Jira.                                                              | ⏳     |
-| [Sprint Worklog Summary](https://github.com/lalitmee/jira-assistant/issues/3) | Summarize your logged time by sprint and issue, with estimates where available.                                                            | ⏳     |
 
 ✅ Available · ⏳ Planned. Select a planned feature to open its tracking issue.
+
+Logging work requires the `write:jira-work` scope. Sessions granted before logging existed are read-only until you reconnect to Jira; the app shows a **Reconnect to enable logging** action in that case.
 
 ## Screenshots
 
@@ -46,6 +49,7 @@ Jira Assistant is a personal, local-first app for working with Jira Cloud. Its f
 
 4. Permissions → Jira API → enable scopes used by the app:
    - `read:jira-work`
+   - `write:jira-work`
    - `read:jira-user`
    - `offline_access`
 5. Copy Client ID + Secret from Settings.
@@ -63,7 +67,7 @@ yarn dev
 - Web: http://localhost:5173
 - API: http://localhost:8888 (listens on this computer only)
 
-Open the web URL → **Connect to Jira** → pick a date range → review day totals and worklog details.
+Open the web URL → **Connect to Jira** → pick a date range → review day totals and worklog details. Open the account menu for **My issues** and **Sprint summary**, and use **Log work** from a day drawer to add time.
 
 ## Production (always-on, no Docker)
 
@@ -122,3 +126,5 @@ For active development with hot reload, use `yarn dev` instead.
 
 - `apps/web` — Vite + React
 - `apps/api` — Hono (OAuth, session cookie, Jira proxy)
+
+Pure helpers that both backends share (`worklogWrite.ts`, `sprints.ts`, `dates.ts`) have no I/O, so the Apps Script deployment bundles them directly. See the deployment README for that build.

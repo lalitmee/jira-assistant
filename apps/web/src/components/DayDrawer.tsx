@@ -9,13 +9,20 @@ import {
   type IssueLinkTarget,
 } from '../settings';
 import { hoursStatus, parseLocal } from './DayChip';
+import { Button } from './ui/Button';
 
 type Props = {
   open: boolean;
   date: string | null;
   bucket: DayBucket | undefined;
   siteUrl: string;
+  /** False when the session lacks the write scope; actions then prompt a reconnect. */
+  canWrite?: boolean;
   onClose: () => void;
+  onLogWork: (date: string, issueKey?: string, issueSummary?: string) => void;
+  onEditWorklog: (date: string, entry: WorklogEntry) => void;
+  onDeleteWorklog: (entry: WorklogEntry) => void;
+  onRepeatWorklog: (date: string, entry: WorklogEntry) => void;
 };
 
 type IssueGroup = {
@@ -100,7 +107,45 @@ function estimateClass(group: IssueGroup): string {
   return 'est-none';
 }
 
-export function DayDrawer({ open, date, bucket, siteUrl, onClose }: Props) {
+function EntryActions({
+  canWrite,
+  onEdit,
+  onDelete,
+  onRepeat,
+}: {
+  canWrite: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  onRepeat: () => void;
+}) {
+  if (!canWrite) return null;
+  return (
+    <span className="entry-actions">
+      <button type="button" className="entry-action" onClick={onEdit}>
+        Edit
+      </button>
+      <button type="button" className="entry-action" onClick={onRepeat}>
+        Repeat
+      </button>
+      <button type="button" className="entry-action entry-action-danger" onClick={onDelete}>
+        Delete
+      </button>
+    </span>
+  );
+}
+
+export function DayDrawer({
+  open,
+  date,
+  bucket,
+  siteUrl,
+  canWrite = false,
+  onClose,
+  onLogWork,
+  onEditWorklog,
+  onDeleteWorklog,
+  onRepeatWorklog,
+}: Props) {
   const { settings } = useSettings();
   const audit = auditConfigFromSettings(settings);
   const durationFormat = settings.durationFormat;
@@ -183,6 +228,20 @@ export function DayDrawer({ open, date, bucket, siteUrl, onClose }: Props) {
           </button>
         </div>
 
+        {date ? (
+          <div className="drawer-actions">
+            {canWrite ? (
+              <Button variant="secondary" size="sm" onClick={() => onLogWork(date)}>
+                Log work
+              </Button>
+            ) : (
+              <Button as="a" variant="secondary" size="sm" href="/auth/jira">
+                Reconnect to enable logging
+              </Button>
+            )}
+          </div>
+        ) : null}
+
         <div className="drawer-body">
           {!date ? (
             <p className="drawer-empty">Select a day to review worklogs.</p>
@@ -203,6 +262,12 @@ export function DayDrawer({ open, date, bucket, siteUrl, onClose }: Props) {
                       linkTarget={settings.issueLinkTarget}
                     />
                     {renderComment(wl.comment)}
+                    <EntryActions
+                      canWrite={canWrite}
+                      onEdit={() => date && onEditWorklog(date, wl)}
+                      onDelete={() => onDeleteWorklog(wl)}
+                      onRepeat={() => date && onRepeatWorklog(date, wl)}
+                    />
                   </div>
                 </li>
               ))}
@@ -251,7 +316,15 @@ export function DayDrawer({ open, date, bucket, siteUrl, onClose }: Props) {
                             <span className="entry-duration">{formatDur(wl.timeSpentSeconds)}</span>
                             <span className="entry-clock">{formatTime(wl.started)}</span>
                           </div>
-                          {renderComment(wl.comment)}
+                          <div className="entry-flat-meta">
+                            {renderComment(wl.comment)}
+                            <EntryActions
+                              canWrite={canWrite}
+                              onEdit={() => date && onEditWorklog(date, wl)}
+                              onDelete={() => onDeleteWorklog(wl)}
+                              onRepeat={() => date && onRepeatWorklog(date, wl)}
+                            />
+                          </div>
                         </li>
                       ))}
                     </ul>

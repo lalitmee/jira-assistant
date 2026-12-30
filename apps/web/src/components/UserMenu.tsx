@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../api';
-import { LogOut, Settings } from './ui/icons';
+import { ChartIcon, ListIcon, LogOut, Settings } from './ui/icons';
 import { Divider } from './ui/Divider';
 
 type Props = {
   me: Me;
   onLogout: () => void;
   onOpenSettings?: () => void;
+  onOpenIssues?: () => void;
+  onOpenSprints?: () => void;
 };
 
 function initialsFor(name: string): string {
@@ -16,7 +18,7 @@ function initialsFor(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function UserMenu({ me, onLogout, onOpenSettings }: Props) {
+export function UserMenu({ me, onLogout, onOpenSettings, onOpenIssues, onOpenSprints }: Props) {
   const [open, setOpen] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -91,6 +93,38 @@ export function UserMenu({ me, onLogout, onOpenSettings }: Props) {
           </div>
         </div>
         <Divider orientation="horizontal" inset />
+        {onOpenIssues ? (
+          <button
+            type="button"
+            className="user-menu-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onOpenIssues();
+            }}
+          >
+            <span className="user-menu-item-icon" aria-hidden>
+              <ListIcon />
+            </span>
+            My issues
+          </button>
+        ) : null}
+        {onOpenSprints ? (
+          <button
+            type="button"
+            className="user-menu-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onOpenSprints();
+            }}
+          >
+            <span className="user-menu-item-icon" aria-hidden>
+              <ChartIcon />
+            </span>
+            Sprint summary
+          </button>
+        ) : null}
         {onOpenSettings ? (
           <button
             type="button"

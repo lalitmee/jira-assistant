@@ -7,6 +7,16 @@ import {
   withIssueTotals,
   type WorklogEntry,
 } from './dates.js';
+import { parseGrantedScopes, canWriteWorklogs, type WorklogPayload } from './worklogWrite.js';
+import {
+  groupWorklogsBySprint,
+  sprintNamesFromField,
+  type SprintGroup,
+  type SprintWorklog,
+} from './sprints.js';
+
+/** Jira Sprint field on this site (company-managed boards). */
+const SPRINT_FIELD = 'customfield_10020';
 
 type TokenResponse = {
   access_token: string;
@@ -51,6 +61,12 @@ type JiraIssue = {
       worklogs: JiraWorklog[];
     };
     customfield_10301?: number | null;
+    /** Sprint field: array of sprint names (team-managed) or objects (company-managed). */
+    customfield_10020?: unknown;
+    status?: { name?: string };
+    issuetype?: { name?: string };
+    priority?: { name?: string };
+    duedate?: string | null;
   };
 };
 
@@ -288,7 +304,7 @@ async function searchIssues(
     const body: Record<string, unknown> = {
       jql,
       maxResults: 100,
-      fields: ['summary', 'worklog', DEV_EST_FIELD],
+      fields: ['summary', 'worklog', DEV_EST_FIELD, SPRINT_FIELD],
     };
     if (nextPageToken) body.nextPageToken = nextPageToken;
 
@@ -330,7 +346,7 @@ async function searchIssuesClassic(
   for (;;) {
     const { res, session: next } = await jiraFetch(
       current,
-      `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=summary,worklog,${DEV_EST_FIELD}`,
+      `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=summary,worklog,${DEV_EST_FIELD},${SPRINT_FIELD}`,
     );
     current = next;
     if (!res.ok) {
@@ -447,6 +463,7 @@ export async function buildSessionAfterOAuth(code: string): Promise<SessionData>
     siteName: site.name,
     accountId: '',
     displayName: '',
+    scopes: parseGrantedScopes(tokens.scope),
   };
 
   const { myself, session: next } = await fetchMyself(session);
@@ -469,6 +486,7 @@ export async function fetchWorklogsForRange(
   to: string;
   totalSeconds: number;
   days: ReturnType<typeof groupWorklogsByDay>['days'];
+  sprintByIssue: Record<string, string[]>;
   session: SessionData;
 }> {
   assertDateRange(from, to);
@@ -479,8 +497,11 @@ export async function fetchWorklogsForRange(
 
   const needsFetch: JiraIssue[] = [];
   const entries: WorklogEntry[] = [];
+  const sprintByIssue: Record<string, string[]> = {};
 
   for (const issue of issues) {
+    const names = sprintNamesFromField(issue.fields?.[SPRINT_FIELD]);
+    if (names.length) sprintByIssue[issue.key] = names;
     const embedded = embeddedWorklogsComplete(issue);
     if (embedded) {
       entries.push(...toEntries(issue, embedded, afterSearch.accountId));
@@ -500,5 +521,168 @@ export async function fetchWorklogsForRange(
   console.log(
     `worklogs range ${from}..${to}: ${issues.length} issues, ${needsFetch.length} extra fetches, ${entries.length} entries, ${Date.now() - startedAt}ms`,
   );
-  return { from, to, ...grouped, session: gate.get() };
+  return { from, to, ...grouped, sprintByIssue, session: gate.get() };
+}
+
+/** Sprint summary for a range, built from the same worklog search the calendar uses. */
+export async function fetchSprintSummary(
+  session: SessionData,
+  from: string,
+  to: string,
+  timeZone: string,
+): Promise<{ from: string; to: string; sprints: SprintGroup[]; session: SessionData }> {
+  const result = await fetchWorklogsForRange(session, from, to, timeZone);
+  const entries: SprintWorklog[] = [];
+  for (const bucket of Object.values(result.days)) {
+    for (const worklog of bucket.worklogs) {
+      entries.push({
+        issueKey: worklog.issueKey,
+        issueSummary: worklog.issueSummary,
+        timeSpentSeconds: worklog.timeSpentSeconds,
+        devEstHours: worklog.devEstHours,
+      });
+    }
+  }
+  return {
+    from,
+    to,
+    sprints: groupWorklogsBySprint(entries, result.sprintByIssue),
+    session: result.session,
+  };
+}
+
+export type IssueSummary = {
+  key: string;
+  summary: string;
+  status: string | null;
+  type: string | null;
+  priority: string | null;
+  dueDate: string | null;
+};
+
+const ISSUE_PICKER_FIELDS = ['summary', 'status', 'issuetype', 'priority', 'duedate'];
+
+/** Open issues assigned to the current user, optionally narrowed by free text. */
+export async function searchMyIssues(
+  session: SessionData,
+  query: string,
+): Promise<{ issues: IssueSummary[]; session: SessionData }> {
+  const trimmed = query.trim().replace(/"/g, '');
+  let jql = 'assignee = currentUser() AND statusCategory != Done';
+  if (trimmed) {
+    const escaped = trimmed.replace(/[\\^~!(){}[\]+-]/g, ' ');
+    jql += ` AND (text ~ "${escaped}" OR key = "${escaped.toUpperCase()}")`;
+  }
+  jql += ' ORDER BY updated DESC';
+
+  const { res, session: next } = await jiraFetch(session, '/rest/api/3/search/jql', {
+    method: 'POST',
+    body: JSON.stringify({ jql, maxResults: 25, fields: ISSUE_PICKER_FIELDS }),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw Object.assign(new Error(`Issue search failed: ${res.status} ${text}`), { status: 502 });
+  }
+  const data = (await res.json()) as { issues?: JiraIssue[] };
+  const issues = (data.issues ?? []).map((issue) => ({
+    key: issue.key,
+    summary: issue.fields?.summary ?? issue.key,
+    status: issue.fields?.status?.name ?? null,
+    type: issue.fields?.issuetype?.name ?? null,
+    priority: issue.fields?.priority?.name ?? null,
+    dueDate: issue.fields?.duedate ?? null,
+  }));
+  return { issues, session: next };
+}
+
+function assertWritable(session: SessionData): void {
+  if (!canWriteWorklogs(session.scopes)) {
+    throw Object.assign(
+      new Error('Reconnect to Jira to allow logging work. The write permission was not granted.'),
+      { status: 403 },
+    );
+  }
+}
+
+async function writeWorklog(
+  session: SessionData,
+  method: 'POST' | 'PUT',
+  path: string,
+  payload: unknown,
+): Promise<{ worklogId: string | null; session: SessionData }> {
+  assertWritable(session);
+  const { res, session: next } = await jiraFetch(session, path, {
+    method,
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    const message = extractJiraError(text) ?? `Jira rejected the worklog (${res.status})`;
+    throw Object.assign(new Error(message), { status: res.status === 403 ? 403 : 400 });
+  }
+  const data = (await res.json().catch(() => ({}))) as { id?: string };
+  return { worklogId: data.id ?? null, session: next };
+}
+
+/** Pull `errorMessages`/`errors` out of a Jira error body so the user sees the real reason. */
+function extractJiraError(text: string): string | null {
+  try {
+    const data = JSON.parse(text) as {
+      errorMessages?: string[];
+      errors?: Record<string, string>;
+    };
+    const parts = [
+      ...(data.errorMessages ?? []),
+      ...Object.values(data.errors ?? {}),
+    ].filter(Boolean);
+    return parts.length ? parts.join(' ') : null;
+  } catch {
+    return text.trim().slice(0, 300) || null;
+  }
+}
+
+export async function addWorklog(
+  session: SessionData,
+  issueKey: string,
+  payload: WorklogPayload,
+): Promise<{ worklogId: string | null; session: SessionData }> {
+  return writeWorklog(
+    session,
+    'POST',
+    `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog`,
+    payload,
+  );
+}
+
+export async function updateWorklog(
+  session: SessionData,
+  issueKey: string,
+  worklogId: string,
+  payload: WorklogPayload,
+): Promise<{ worklogId: string | null; session: SessionData }> {
+  return writeWorklog(
+    session,
+    'PUT',
+    `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog/${encodeURIComponent(worklogId)}`,
+    payload,
+  );
+}
+
+export async function deleteWorklog(
+  session: SessionData,
+  issueKey: string,
+  worklogId: string,
+): Promise<{ session: SessionData }> {
+  assertWritable(session);
+  const { res, session: next } = await jiraFetch(
+    session,
+    `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog/${encodeURIComponent(worklogId)}`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    const message = extractJiraError(text) ?? `Jira rejected the delete (${res.status})`;
+    throw Object.assign(new Error(message), { status: res.status === 403 ? 403 : 400 });
+  }
+  return { session: next };
 }

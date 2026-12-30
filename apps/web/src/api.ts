@@ -6,6 +6,45 @@ export type Me = {
   siteName: string;
   siteUrl: string;
   avatarUrl?: string | null;
+  /** True when the granted scopes allow creating and editing worklogs. */
+  canWrite?: boolean;
+};
+
+export type IssueSummary = {
+  key: string;
+  summary: string;
+  status: string | null;
+  type: string | null;
+  priority: string | null;
+  dueDate: string | null;
+};
+
+export type SprintIssueTotal = {
+  issueKey: string;
+  issueSummary: string;
+  seconds: number;
+  devEstHours: number | null;
+};
+
+export type SprintGroup = {
+  name: string;
+  totalSeconds: number;
+  issues: SprintIssueTotal[];
+};
+
+export type WorklogWriteInput = {
+  issueKey: string;
+  started: string;
+  seconds: number;
+  comment: string;
+};
+
+export type WorklogUpdateInput = {
+  issueKey: string;
+  worklogId: string;
+  started: string;
+  seconds: number;
+  comment: string;
 };
 
 export type WorklogEntry = {
@@ -46,10 +85,21 @@ export type WorklogsResponse = {
   days: Record<string, DayBucket>;
 };
 
+type ScriptMethod =
+  | 'jiraProfile'
+  | 'jiraLogout'
+  | 'jiraAuthorize'
+  | 'jiraWorklogs'
+  | 'jiraAddWorklog'
+  | 'jiraUpdateWorklog'
+  | 'jiraDeleteWorklog'
+  | 'jiraSearchIssues'
+  | 'jiraSprintSummary';
+
 type ScriptRunner = {
   withSuccessHandler(handler: (result: unknown) => void): ScriptRunner;
   withFailureHandler(handler: (error: Error) => void): ScriptRunner;
-} & Record<'jiraProfile' | 'jiraLogout' | 'jiraAuthorize' | 'jiraWorklogs', (...args: string[]) => void>;
+} & Record<ScriptMethod, (...args: (string | number)[]) => void>;
 
 function scriptRunner() {
   return (window as Window & { google?: { script?: { run?: ScriptRunner } } }).google?.script?.run;
@@ -59,11 +109,14 @@ export function isAppsScript() {
   return Boolean(scriptRunner());
 }
 
-function scriptCall<T>(method: 'jiraProfile' | 'jiraLogout' | 'jiraAuthorize' | 'jiraWorklogs', ...args: string[]): Promise<T> {
+function scriptCall<T>(method: ScriptMethod, ...args: (string | number)[]): Promise<T> {
   return new Promise((resolve, reject) => {
     const runner = scriptRunner();
     if (!runner) return reject(new Error('Apps Script is unavailable.'));
-    runner.withSuccessHandler((result) => resolve(result as T)).withFailureHandler(reject)[method](...args);
+    runner
+      .withSuccessHandler((result) => resolve(result as T))
+      .withFailureHandler(reject)
+      [method](...args);
   });
 }
 
@@ -307,6 +360,111 @@ async function fetchWorklogsSingle(from: string, to: string): Promise<WorklogsRe
     headers: { 'X-Timezone': tz },
   });
   return parseJson<WorklogsResponse>(res);
+}
+
+/** Apps Script returns `{ status, error }` instead of rejecting, so unwrap it here. */
+type ScriptFailure = { status: number; error: string };
+type ScriptWriteResult = { worklogId: string | null } | ScriptFailure;
+
+function unwrapScriptResult<T>(result: T | ScriptFailure): T {
+  if (result && typeof result === 'object' && 'error' in result) {
+    const failure = result;
+    throw Object.assign(new Error(failure.error), { status: failure.status });
+  }
+  return result;
+}
+
+export async function searchIssues(query: string): Promise<IssueSummary[]> {
+  if (isAppsScript()) {
+    const result = await scriptCall<{ issues: IssueSummary[] } | ScriptFailure>(
+      'jiraSearchIssues',
+      query,
+    );
+    return unwrapScriptResult(result).issues;
+  }
+  const params = new URLSearchParams({ q: query });
+  const res = await fetch(`/api/issues?${params}`, { credentials: 'include' });
+  const data = await parseJson<{ issues: IssueSummary[] }>(res);
+  return data.issues;
+}
+
+export async function addWorklog(input: WorklogWriteInput): Promise<void> {
+  if (isAppsScript()) {
+    const result = await scriptCall<ScriptWriteResult>(
+      'jiraAddWorklog',
+      input.issueKey,
+      input.started,
+      input.seconds,
+      input.comment,
+    );
+    unwrapScriptResult(result);
+    return;
+  }
+  const res = await fetch('/api/worklogs', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  await parseJson<{ ok: boolean }>(res);
+}
+
+export async function updateWorklog(input: WorklogUpdateInput): Promise<void> {
+  if (isAppsScript()) {
+    const result = await scriptCall<ScriptWriteResult>(
+      'jiraUpdateWorklog',
+      input.issueKey,
+      input.worklogId,
+      input.started,
+      input.seconds,
+      input.comment,
+    );
+    unwrapScriptResult(result);
+    return;
+  }
+  const res = await fetch(
+    `/api/worklogs/${encodeURIComponent(input.issueKey)}/${encodeURIComponent(input.worklogId)}`,
+    {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+  );
+  await parseJson<{ ok: boolean }>(res);
+}
+
+export async function deleteWorklog(issueKey: string, worklogId: string): Promise<void> {
+  if (isAppsScript()) {
+    const result = await scriptCall<ScriptWriteResult>('jiraDeleteWorklog', issueKey, worklogId);
+    unwrapScriptResult(result);
+    return;
+  }
+  const res = await fetch(
+    `/api/worklogs/${encodeURIComponent(issueKey)}/${encodeURIComponent(worklogId)}`,
+    { method: 'DELETE', credentials: 'include' },
+  );
+  await parseJson<{ ok: boolean }>(res);
+}
+
+export async function fetchSprintSummary(from: string, to: string): Promise<SprintGroup[]> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (isAppsScript()) {
+    const result = await scriptCall<{ sprints: SprintGroup[] } | ScriptFailure>(
+      'jiraSprintSummary',
+      from,
+      to,
+      tz,
+    );
+    return unwrapScriptResult(result).sprints;
+  }
+  const params = new URLSearchParams({ from, to, tz });
+  const res = await fetch(`/api/sprints?${params}`, {
+    credentials: 'include',
+    headers: { 'X-Timezone': tz },
+  });
+  const data = await parseJson<{ sprints: SprintGroup[] }>(res);
+  return data.sprints;
 }
 
 export async function fetchWorklogs(from: string, to: string): Promise<WorklogsResponse> {

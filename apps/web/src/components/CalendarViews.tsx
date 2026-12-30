@@ -542,6 +542,7 @@ type MonthProps = CalendarDisplayProps & {
   selected: string | null;
   /** Blocks interaction for the initial load only — not background prefetch. */
   blockingLoad?: boolean;
+  isFetching?: boolean;
   weekStart: WeekStart;
   showFutureDays: boolean;
   monthSwipeEnabled: boolean;
